@@ -1,0 +1,77 @@
+{
+  "snapshot_of_commit": "17689aa6b8ab5b5888e6406008c1dbdb7ed974c4",
+  "source_files": [
+    {
+      "origin": "installer/diag_guard/VERSION",
+      "dest": "klipper_variants/designer_xl/versions/v0.2.0-rc1/VERSION",
+      "sha": "a310bf9f6a4106a9591eac898bdc7908316cc653",
+      "size": 31
+    },
+    {
+      "origin": "installer/diag_guard/__init__.py",
+      "dest": "klipper_variants/designer_xl/versions/v0.2.0-rc1/__init__.py",
+      "sha": "ba649469457dd42ea9a99a5282e9dc911b958745",
+      "size": 44
+    },
+    {
+      "origin": "installer/diag_guard/malevich_diag_guard.py",
+      "dest": "klipper_variants/designer_xl/versions/v0.2.0-rc1/malevich_diag_guard.py",
+      "sha": "c95540daa5d3dcf1e194a709b058a89b3ce53c85",
+      "size": 8951
+    },
+    {
+      "origin": "installer/diag_guard/malevich_diag_guard.cfg",
+      "dest": "klipper_variants/designer_xl/versions/v0.2.0-rc1/malevich_diag_guard.cfg",
+      "sha": "1041991f781a6e4ef20597c26cd5e7bc6e823978",
+      "size": 285
+    },
+    {
+      "origin": "installer/diag_guard/patch_homing.py",
+      "dest": "klipper_variants/designer_xl/versions/v0.2.0-rc1/patch_homing.py",
+      "sha": "30f416ed1be12f5e5e1f3e31f4875534087e4a71",
+      "size": 2882
+    },
+    {
+      "origin": "installer/diag_guard/README.md",
+      "dest": "klipper_variants/designer_xl/versions/v0.2.0-rc1/UPSTREAM_README.md",
+      "sha": "f1075ecafea84f44749e87b5425ca4edfd99eb3f",
+      "size": 2234
+    },
+    {
+      "origin": "installer/xl_addons/malevich_xl_z_probe.py",
+      "dest": "klipper_variants/designer_xl/versions/v0.2.0-rc1/xl_z_probe/malevich_xl_z_probe.py",
+      "sha": "97b6a3f8a53d0c11204da4aaec2c8f791d76b848",
+      "size": 73313
+    },
+    {
+      "origin": "profiles/designer_xl/README.md",
+      "dest": "klipper_variants/designer_xl/versions/v0.2.0-rc1/profile/README.md",
+      "sha": "0f4b171f0abe7836cece30064a84bb4de99d6e6b",
+      "size": 4283
+    },
+    {
+      "origin": "profiles/designer_xl/board_pins.cfg",
+      "dest": "klipper_variants/designer_xl/versions/v0.2.0-rc1/profile/board_pins.cfg",
+      "sha": "ab71c0a6fecfcb5e9569dac7e875cf0d85e9303b",
+      "size": 1027
+    },
+    {
+      "origin": "profiles/designer_xl/macros.cfg",
+      "dest": "klipper_variants/designer_xl/versions/v0.2.0-rc1/profile/macros.cfg",
+      "sha": "1298dbbdc8f4e28fcf62525f163c2887e13a987e",
+      "size": 4853
+    },
+    {
+      "origin": "profiles/designer_xl/printer.cfg",
+      "dest": "klipper_variants/designer_xl/versions/v0.2.0-rc1/profile/printer.cfg",
+      "sha": "eacef49cddd38cdef93de111f4ce7b2ab434051b",
+      "size": 8008
+    },
+    {
+      "origin": "profiles/designer_xl/xl_z_probe.cfg",
+      "dest": "klipper_variants/designer_xl/versions/v0.2.0-rc1/profile/xl_z_probe.cfg",
+      "sha": "a143937cd7f00df0e0d4fbdfa6fcdde2b5719188",
+      "size": 1303
+    }
+  ]
+}

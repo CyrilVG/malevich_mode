@@ -42,6 +42,8 @@ bash <(wget -qO- https://raw.githubusercontent.com/CyrilVG/malevich_mode/main/in
 
 [Предрелизный пакет XL с 7 драйверами TMC2209](release_assets/malevich_xl_7x2209_release_rc3.zip)
 
+[**Архив версий исходного кода Klipper для Designer XL (DIAG Guard, конфиги, PB1 probe)**](klipper_variants/designer_xl/README.md)
+
 **malevich_mode** — адаптация [Klipper](https://github.com/Klipper3d/klipper) для платы на STM32F407 с заводским USB-UART FT232R. Репозиторий содержит установщик, прошивку и wiki с инструкциями по ручной прошивке.
 
 ### Проверенная конфигурация платы
@@ -88,6 +90,8 @@ The selected profile keeps macros in a separate `macros.cfg`; the installer back
 [Details, pinout, options and rollback](installer/README.md).
 
 [XL 7×TMC2209 release candidate bundle](release_assets/malevich_xl_7x2209_release_rc3.zip)
+
+[**Versioned Klipper host sources for Designer XL (DIAG Guard, configs, PB1 probe)**](klipper_variants/designer_xl/README.md)
 
 **malevich_mode** adapts [Klipper](https://github.com/Klipper3d/klipper) to a custom STM32F407 board with an on-board FT232R USB-to-serial adapter. This repository provides the installer, firmware, and a wiki for manual flashing.
 
