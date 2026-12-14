@@ -1,0 +1,80 @@
+name: Native offset research build
+on:
+  push:
+    branches: [native-bootloader]
+    paths: ['.github/workflows/native-build.yml', 'patches/**', 'panel/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: Klipper3d/klipper
+          ref: ee2c6fb6b00b2b5d097ef70d0868df7d74943b51
+          path: upstream-klipper
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc-arm-none-eabi libnewlib-arm-none-eabi
+      - name: Build relocated application
+        run: |
+          set -euo pipefail
+          cd upstream-klipper
+          for patch in ../patches/*.patch; do
+            git apply --check "$patch"
+            git apply "$patch"
+          done
+          cp ../panel/src/malevich_panel.c ../panel/src/malevich_logo.h src/
+          echo 'src-y += malevich_panel.c' >> src/Makefile
+          printf '%s\n' \
+            'CONFIG_LOW_LEVEL_OPTIONS=y' \
+            'CONFIG_MACH_STM32=y' \
+            'CONFIG_MACH_STM32F407=y' \
+            'CONFIG_STM32_FLASH_START_10000=y' \
+            'CONFIG_STM32_CLOCK_REF_25M=y' \
+            'CONFIG_STM32_SERIAL_UART5_PC12_PD2=y' \
+            'CONFIG_SERIAL_BAUD=250000' > .config
+          make olddefconfig
+          for setting in CONFIG_MACH_STM32F407=y CONFIG_STM32_FLASH_START_10000=y CONFIG_STM32_CLOCK_REF_25M=y CONFIG_STM32_SERIAL_UART5_PC12_PD2=y CONFIG_SERIAL_BAUD=250000; do
+            grep -qx "$setting" .config
+          done
+          make -j2
+          mkdir -p ../native-dist
+          cp out/klipper.bin ../native-dist/malevich-offset64k.raw.bin
+          cp out/klipper.elf out/klipper.dict ../native-dist/
+          cp .config ../native-dist/build.config
+          arm-none-eabi-objdump -h out/klipper.elf > ../native-dist/sections.txt
+      - name: Verify raw application placement
+        run: |
+          python3 - <<'PY'
+          import pathlib, struct, re
+          p = pathlib.Path('native-dist')
+          b = (p/'malevich-offset64k.raw.bin').read_bytes()
+          sp, reset = struct.unpack_from('<II', b)
+          assert 8 <= len(b) <= 0xF0000
+          assert 0x20000000 < sp <= 0x20020000 and sp % 4 == 0
+          assert reset & 1 and 0x08010000 <= (reset & ~1) < 0x08010000 + len(b)
+          lines = (p/'sections.txt').read_text().splitlines()
+          found = False
+          for i, line in enumerate(lines[:-1]):
+              m = re.match(r'^\s*\d+\s+\S+\s+([0-9a-fA-F]+)\s+([0-9a-fA-F]+)\s+([0-9a-fA-F]+)', line)
+              if not m or 'LOAD' not in lines[i+1]:
+                  continue
+              size, vma, lma = [int(x,16) for x in m.groups()]
+              if size:
+                  assert 0x08010000 <= lma and lma + size <= 0x08100000, line
+                  found = True
+          assert found
+          print(f'Raw application: {len(b)} bytes, SP={sp:#x}, reset={reset:#x}')
+          PY
+          cd native-dist
+          printf '%s\n' 'RESEARCH ONLY: raw relocated application. NOT a PICASO update image. Do not flash through Service Mode.' > README.txt
+          sha256sum * > SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native-offset64k-RAW-NOT-FOR-USB
+          path: native-dist/
+          if-no-files-found: error
