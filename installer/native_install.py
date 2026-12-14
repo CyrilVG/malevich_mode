@@ -9,7 +9,7 @@ import re
 import shutil
 import subprocess
 import sys
-from fram_backup import backup_live
+from fram_backup import backup_live, rpc
 
 
 def select_serial(value):
@@ -46,6 +46,11 @@ def run_native(a, h):
         raise ValueError("Укажите --nozzle-count single|dual")
     if count == "dual" and not a.keep_config:
         raise ValueError("Для PRO готовый профиль пока отсутствует; нужен --keep-config")
+    if not a.keep_config and not a.install_profile:
+        if not interactive:
+            raise ValueError("Укажите --install-profile или --keep-config")
+        a.keep_config = not h.ask_yes_no("Установить новый профиль и макросы? "
+                                        "Нет — сохранить текущий конфиг.", False)
     if not re.fullmatch(r"[\w@.-]+", a.service):
         raise ValueError("Некорректное имя сервиса")
     if not a.config.is_file() and a.keep_config:
@@ -100,7 +105,20 @@ def run_native(a, h):
     for required in (a.klipper.resolve() / "klippy/klippy.py", a.config.resolve(), a.socket.resolve()):
         if str(required) not in service:
             raise ValueError("Сервис использует другие пути: " + str(required))
-    # No sudo/openocd and no SWD probing; sudo only controls host service.
+    # Do not stop a running print; inactive/stale API is expected on first installation.
+    if subprocess.run(["systemctl", "is-active", "--quiet", a.service]).returncode == 0:
+        try:
+            status = rpc(a.socket, "objects/query",
+                         {"objects": {"print_stats": None, "idle_timeout": None}})["status"]
+        except (OSError, RuntimeError, ValueError, KeyError) as exc:
+            print("Не удалось проверить состояние старого host:", exc)
+            if not h.ask_yes_no("Печать точно остановлена и нагрузки отключены?", False):
+                raise ValueError("Состояние печати не подтверждено")
+        else:
+            if (status.get("print_stats", {}).get("state") in ("printing", "paused")
+                    or status.get("idle_timeout", {}).get("state") == "Printing"):
+                raise ValueError("Завершите печать перед установкой")
+    # No OpenOCD and no SWD probing; sudo only controls host service.
     lock = (Path.home() / ".malevich-install.lock").open("a")
     try:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
