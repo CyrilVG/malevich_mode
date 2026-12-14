@@ -529,6 +529,15 @@ def ready(sockpath, timeout=60):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument('--method', choices=['native','swd'],
+                   help='Native: USB и сохранение штатного загрузчика; SWD: старый способ')
+    p.add_argument('--native-start', action='store_true',
+                   help='После бэкапа FRAM и установки host запустить Klipper на стенде')
+    p.add_argument('--klippy-python', type=Path,
+                   default=Path.home() / 'klippy-env/bin/python')
+    p.add_argument('--fram-address', type=lambda v: int(v, 0), default=0x50)
+    p.add_argument('--confirm-fram-wiring', action='store_true',
+                   help='Подтвердить FM24W256 на PB6/PB7, адрес и отключённые нагрузки/RFID для SWD')
     p.add_argument('--serial', help='Точный путь /dev/serial/by-id/...')
     p.add_argument('--host-board', choices=['pi3','pi4','pi5','opi3lts','opi5','opi5plus'], help='Модель одноплатника')
     p.add_argument('--printer-model', choices=['X','XL'], help='Ручной выбор/подтверждение модели')
@@ -552,6 +561,23 @@ def main():
         raise ValueError('--install-profile и --keep-config взаимоисключающие')
     if a.nozzle_count == 'dual' and a.install_profile:
         raise ValueError('Для двух сопел отдельный профиль ещё не готов; используйте --keep-config')
+    if not 0x50 <= a.fram_address <= 0x57:
+        raise ValueError('Адрес FRAM должен быть 0x50–0x57')
+    if a.method is None:
+        if sys.stdin.isatty() and not a.check and not a.skip_autodetect:
+            a.method = {'1': 'native', '2': 'swd'}.get(ask_choice(
+                'Выберите способ установки:',
+                [('1', 'Native RC1 — штатный Service Mode 2.2, USB'),
+                 ('2', 'SWD — существующий метод, заменяет загрузчик')], '1'))
+        else:
+            a.method = 'swd'
+    if a.method == 'native':
+        from native_install import run_native
+        return run_native(a, sys.modules[__name__])
+    if a.method != 'swd':
+        raise ValueError('Способ установки не выбран')
+    if a.native_start:
+        raise ValueError('--native-start применим только к Native')
     try:
         detected_model = Path('/proc/device-tree/model').read_text().rstrip('\x00')
     except OSError:
@@ -687,6 +713,11 @@ def main():
         print('Проверка завершена; изменений нет.')
         return
 
+    if not a.confirm_fram_wiring:
+        if not sys.stdin.isatty() or not ask_yes_no(
+                'FM24W256 на PB6/PB7 и адрес проверены, RFID и все силовые нагрузки отключены? '
+                'Перед рабочими конфигами будет обязательный полный бэкап FRAM.', False):
+            raise ValueError('Установка отменена до прошивки: FRAM и безопасный стенд не подтверждены')
     if not a.skip_autodetect and not ask_yes_no(
             'Перед AutoDetect отключены шаговые двигатели и нагреватели принтера? Это обязательно для диагностического сканирования.', False):
         raise ValueError('AutoDetect отменён до прошивки')
@@ -890,6 +921,12 @@ def main():
             run(['sudo','openocd','-f','stm32-swd.cfg','-c',
                  'program new.bin verify reset exit 0x08000000'],
                 cwd=backup, stdout=log, stderr=subprocess.STDOUT)
+        # Back up the external FRAM before activating the operational config.
+        from fram_backup import backup_live
+        fram_report = backup_live(
+            a.klipper, serial, backup / 'fram', False, a.klippy_python,
+            payload / 'installer/malevich_fram_backup.py', a.fram_address)
+        print('FRAM verified:', fram_report['sha256'], flush=True)
         for path, backup_path in cfg_backup_moves.items():
             if not path.exists():
                 raise ValueError('Исходный конфиг исчез до сохранения: ' + str(path))
