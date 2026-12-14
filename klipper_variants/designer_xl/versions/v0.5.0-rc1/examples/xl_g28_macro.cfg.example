@@ -1,0 +1,66 @@
+# Malevich XL G28 - REFERENCE EXAMPLE ONLY.
+# Hardware-specific: validate direction of +Z, XY endstops, DIAG guard, glass
+# boundaries and four motor positions before enabling. DO NOT INCLUDE alongside
+# an existing [gcode_macro G28] or [homing_override].
+# Uses existing SET_STEPPER_ENABLE extension and four-Z Malevich Klipper setup.
+[gcode_macro G28]
+rename_existing: G28.1
+description: Malevich XL Global homing - XY DIAG + PB1 two-stage
+gcode:
+    BED_MESH_CLEAR
+    {% set all_axes = params.X is not defined and params.Y is not defined and params.Z is not defined %}
+    {% set want_x = all_axes or params.X is defined %}
+    {% set want_y = all_axes or params.Y is defined %}
+    {% set want_z = all_axes or params.Z is defined %}
+    {% set homed = printer.toolhead.homed_axes|lower %}
+    {% set do_x = want_x or (want_z and 'x' not in homed) %}
+    {% set do_y = want_y or (want_z and 'y' not in homed) %}
+    {% set x_backoff = printer.configfile.settings['stepper_x'].position_endstop|float + 10.0 %}
+    {% set y_backoff = printer.configfile.settings['stepper_y'].position_endstop|float + 10.0 %}
+
+    {% if want_z %}
+        # Physical bed lowering before any XY move, including when Z is unhomed
+        XL_Z_PREHOME_CLEAR DISTANCE=3 SPEED=2
+    {% endif %}
+
+    SAVE_GCODE_STATE NAME=MALEVICH_XL_G28
+    G90
+    {% if do_x or do_y %}
+        # OEM board shares X/Y/E DIAG; warm up all three TMC2209 drivers.
+        M400
+        G4 P500
+        SET_STEPPER_ENABLE STEPPER=stepper_x ENABLE=1
+        SET_STEPPER_ENABLE STEPPER=stepper_y ENABLE=1
+        SET_STEPPER_ENABLE STEPPER=extruder ENABLE=1
+        M400
+        G4 P2000
+        FORCE_MOVE STEPPER=stepper_x DISTANCE=0.1 VELOCITY=1
+        FORCE_MOVE STEPPER=stepper_y DISTANCE=0.1 VELOCITY=1
+        FORCE_MOVE STEPPER=stepper_x DISTANCE=-0.1 VELOCITY=1
+        FORCE_MOVE STEPPER=stepper_y DISTANCE=-0.1 VELOCITY=1
+        M400
+        G4 P2000
+        RESPOND MSG="XL XYE drivers enabled; XY warmup finished"
+    {% endif %}
+    {% if do_x %}
+        G28.1 X
+        G1 X{x_backoff} F1200
+        G4 P2000
+    {% endif %}
+    {% if do_y %}
+        G28.1 Y
+        G1 Y{y_backoff} F1200
+        G4 P2000
+    {% endif %}
+    {% if want_z %}
+        # X=-10 must be off glass and reachable. Tare BEFORE glass contact.
+        G1 X-10 Y100 F3600
+        M400
+        G4 P800
+        XL_Z_PARK_TARE
+        G1 X100 Y100 F3600
+        M400
+        G4 P600
+        XL_Z_HOME_TWO_STAGE TRAVEL={printer.configfile.settings['stepper_z'].position_max|float} COARSE_SPEED=3 COARSE_MV=200 FINE_SPEED=0.15 RETRACT=0.6 FINE_TRAVEL=1.5 CONFIRM=1
+    {% endif %}
+    RESTORE_GCODE_STATE NAME=MALEVICH_XL_G28 MOVE=0

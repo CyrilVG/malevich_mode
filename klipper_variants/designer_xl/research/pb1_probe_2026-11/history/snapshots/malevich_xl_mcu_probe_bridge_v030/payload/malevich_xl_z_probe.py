@@ -1,0 +1,659 @@
+# PICASO Designer XL - PB1 analog MCU endstop + optional Probe bridge v0.3.0.
+# Uses Klipper's native MCU trigger_analog + trsync. No Raspberry Pi polling
+# is used for stopping a homing move. Requires Klipper MCU firmware compiled
+# with WANT_ADC and WANT_TRIGGER_ANALOG.
+#
+# PB1 strain gauge for Designer XL Z homing. Homing is opt-in via
+# allow_homing; every attempt undergoes noise, baseline and motion checks.
+# Manual one-shot arming can be enabled using arm_required: True.
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+import collections
+import math
+import statistics
+
+from . import trigger_analog
+from . import probe as klipper_probe
+
+ADC_MAX = 4095
+
+
+def mcu_lowpass_sections(rate_hz, cutoff_hz, stages=4):
+    """SOS coefficients for cascaded stable one-pole IIR low-pass sections.
+
+    Each section: H(z) = alpha / (1 - (1-alpha)*z^-1).
+    Coefficients are interpreted by Klipper MCU sos_filter.c, not host.
+    Four sections attenuate isolated ADC conversion spikes without needing
+    SciPy; this stage does not authorize actual Z homing.
+    """
+    if not (0. < cutoff_hz < 0.25 * rate_hz):
+        raise ValueError('cutoff must be between zero and sample_rate/4')
+    if stages < 1 or stages > 8:
+        raise ValueError('invalid SOS stage count')
+    alpha = 1. - math.exp(-2. * math.pi * cutoff_hz / rate_hz)
+    return [(alpha, 0., 0., 1., alpha - 1., 0.) for _ in range(stages)]
+
+
+class AnalogPinSensor:
+    """Adapt stock MCU_adc to the trigger_analog sensor interface."""
+    def __init__(self, config, pin, rate_hz, callback):
+        self.printer = config.get_printer()
+        self._pins = self.printer.lookup_object('pins')
+        self.adc = self._pins.setup_pin('adc', pin)
+        self.mcu = self.adc.get_mcu()
+        self.rate_hz = rate_hz
+        # Single-sample events are delivered to MCU trigger_analog at rate_hz.
+        # Serial reports are batched; serial round trip is NOT on stop path.
+        self.adc.setup_adc_sample(1.0 / rate_hz, sample_count=1,
+                                  batch_num=1)
+        self.adc.setup_adc_callback(callback)
+        self._trigger_analog_oid = None
+
+    def get_mcu(self):
+        return self.mcu
+
+    def get_samples_per_second(self):
+        return self.rate_hz
+
+    def lookup_sensor_error(self, error_code):
+        return 'PB1 ADC sensor-specific error %d' % error_code
+
+    def setup_trigger_analog(self, trigger_analog_oid):
+        # Called during Klipper MCU configuration build; the ADC OID must be
+        # available from an earlier registered config callback.
+        command = ('analog_in_attach_trigger_analog oid=%c '
+                   'trigger_analog_oid=%c')
+        if self.mcu.try_lookup_command(command) is None:
+            raise self.printer.config_error(
+                'Malevich XL Z: firmware lacks analog_in_attach_trigger_analog; '
+                'rebuild Klipper MCU with WANT_TRIGGER_ANALOG')
+        if self.adc._oid is None:
+            raise self.printer.config_error(
+                'Malevich XL Z: ADC configuration OID not allocated')
+        # IMPORTANT: This is an init command. The trigger_analog object must
+        # already have been configured before it can be attached to ADC.
+        self.mcu.add_config_cmd(
+            'analog_in_attach_trigger_analog oid=%d trigger_analog_oid=%d'
+            % (self.adc._oid, trigger_analog_oid), is_init=True)
+
+
+def _percentile_sorted(values, q):
+    # Same linear percentile definition as MALEVICH_XL_ADC_STATS.
+    index = (len(values) - 1) * q
+    low = int(index)
+    high = min(low + 1, len(values) - 1)
+    return values[low] + (values[high] - values[low]) * (index - low)
+
+
+def calculate_baseline(samples, sample_window_s=0.24,
+                       min_samples=24, max_noise_fraction=0.015/3.3):
+    """Return (median fractional ADC, p05-p95 noise fraction, latest_time).
+
+    Ignore isolated ADC conversion outliers when measuring *stationary* noise.
+    Do not use this host-side calculation to stop a motor; MCU trigger_analog
+    is responsible for that. Its filtering must be independently validated.
+    """
+    if not samples:
+        raise ValueError('no ADC samples')
+    last_time = samples[-1][0]
+    values = sorted(v for t, v in samples
+                    if last_time - sample_window_s <= t <= last_time)
+    if len(values) < min_samples:
+        raise ValueError('insufficient ADC samples (%d/%d)' %
+                         (len(values), min_samples))
+    p05 = _percentile_sorted(values, 0.05)
+    p95 = _percentile_sorted(values, 0.95)
+    noise = p95 - p05
+    if noise > max_noise_fraction:
+        raise ValueError('ADC signal unstable (%.1f mV p05-p95)' %
+                         (noise * 3300.0))
+    return statistics.median(values), noise, last_time
+
+
+class MalevichXLZProbe:
+    def __init__(self, config):
+        self.printer = config.get_printer()
+        self.gcode = self.printer.lookup_object('gcode')
+        self.reactor = self.printer.get_reactor()
+        self.pin = config.get('sensor_pin', 'PB1')
+        self.vref = config.getfloat('adc_vref', 3.3, above=2.5, below=3.7)
+        self.rate_hz = config.getint('sample_rate', 250, minval=50, maxval=500)
+        self.mcu_filter_hz = config.getfloat('mcu_filter_hz', 8.0,
+                                              minval=3.0, maxval=20.0)
+        if self.mcu_filter_hz >= 0.25 * self.rate_hz:
+            raise config.error('MCU low-pass cutoff must be < sample_rate/4')
+        self.threshold_mv = config.getfloat('threshold_mv', 50., minval=10., maxval=500.)
+        self.max_noise_mv = config.getfloat('max_noise_mv', 15., minval=1., maxval=100.)
+        # Allow host serial batching and callback scheduling jitter. This
+        # affects stationary tare only, not the 250 Hz MCU stop path.
+        self.tare_window_s = config.getfloat('tare_window_s', 1.0,
+                                              minval=0.24, maxval=2.0)
+        self.tare_wait_s = config.getfloat('tare_wait_s', 2.0,
+                                            minval=0.2, maxval=5.0)
+        self.reference_idle_v = config.getfloat('reference_idle_voltage', 1.770,
+                                                 above=0.1, below=self.vref)
+        self.max_idle_deviation_mv = config.getfloat('max_idle_deviation_mv', 80.,
+                                                       minval=10., maxval=300.)
+        self.raw_min_v = config.getfloat('raw_min_voltage', 0.20,
+                                          minval=0., below=self.vref)
+        self.raw_max_v = config.getfloat('raw_max_voltage', 3.27,
+                                          above=self.raw_min_v, maxval=self.vref)
+        self.allow_homing = config.getboolean('allow_homing', False)
+        self.arm_seconds = config.getfloat('arm_seconds', 15., minval=2., maxval=60.)
+        self.arm_required = config.getboolean('arm_required', True)
+        # Explicit bounds for ordinary G28 homing. Negative Z homing in
+        # corexy.py searches 1.5*(position_max-position_endstop), not just
+        # position_max. Keep bounds independent of the stepper config.
+        # Old config key names retained to support v0.1.6 configs.
+        self.max_test_travel_mm = config.getfloat(
+            'max_test_travel_mm', 8.0, above=0.)
+        self.max_test_speed = config.getfloat(
+            'max_test_speed', 1.0, above=0., maxval=10.)
+        z_cfg = config.getsection('stepper_z')
+        self._z_endstop = z_cfg.getfloat('position_endstop')
+        self._z_min = z_cfg.getfloat('position_min', 0.)
+        self._z_max = z_cfg.getfloat('position_max')
+        self._z_homing_speed = z_cfg.getfloat('homing_speed', 5.0)
+        self._z_homing_positive_dir = z_cfg.getboolean('homing_positive_dir', None)
+        self._z_retract = z_cfg.getfloat('homing_retract_dist', 5.)
+        # A separately gated standard Probe interface can reuse the MCU
+        # trigger_analog endstop. Legacy G28 Z remains unchanged.
+        self.enable_probe_bridge = config.getboolean('enable_probe_bridge', False)
+        self.allow_probing = config.getboolean('allow_probing', False)
+        self.max_probe_travel_mm = config.getfloat(
+            'max_probe_travel_mm', 12., above=0., maxval=30.)
+        self.max_probe_speed = config.getfloat(
+            'max_probe_speed', 1.0, above=0., maxval=5.)
+        self._probe_active = False
+        self._probe_speed = None
+        if self.enable_probe_bridge and self.allow_probing:
+            if self.max_idle_deviation_mv >= self.threshold_mv:
+                raise config.error(
+                    'XL PROBE: max_idle_deviation_mv must be below threshold_mv')
+            if self.max_noise_mv * 2. >= self.threshold_mv:
+                raise config.error(
+                    'XL PROBE: max_noise_mv must be less than half threshold_mv')
+        self._arm_expires = 0.
+        self._home_prepared = False
+        self.printer.register_event_handler(
+            'homing:homing_move_begin', self._on_homing_move_begin)
+        self.samples = collections.deque(maxlen=256)
+        self.baseline_frac = None
+        self._last_tare_noise = None
+        self._adc = AnalogPinSensor(config, self.pin, self.rate_hz,
+                                    self._adc_callback)
+        self._mcu = self._adc.get_mcu()
+        self._trigger = trigger_analog.MCU_trigger_analog(self._adc)
+        # Real-time MCU-side IIR filter, evaluated for EVERY ADC sample BEFORE
+        # trigger_analog checks its threshold. Host-side reporting, QUERY_ADC,
+        # QUERY_ENDSTOPS and tare continue to observe unsmoothed ADC values.
+        # Four first-order SOS sections at 8 Hz by default (250 Hz input).
+        # The filter resets before each stationary test or homing attempt.
+        self._mcu_filter_stages = 4
+        filt = trigger_analog.MCU_SosFilter(
+            self._mcu, self._trigger.get_dispatch().get_command_queue(),
+            self._mcu_filter_stages)
+        design = trigger_analog.DigitalFilter(self.rate_hz,
+                                              self.printer.config_error)
+        design.filter_sections.extend(mcu_lowpass_sections(
+            self.rate_hz, self.mcu_filter_hz, self._mcu_filter_stages))
+        filt.set_filter_design(design)
+        self._trigger.setup_sos_filter(filt)
+        ppins = self.printer.lookup_object('pins')
+        ppins.register_chip('malevich_xl_z_probe', self)
+        query_adc = self.printer.load_object(config, 'query_adc')
+        query_adc.register_adc('xl_loadcell_pb1', self._adc.adc)
+
+        self._supply_adc = None
+        self._supply_fullscale = config.getfloat('supply_fullscale', 30.73,
+                                                  above=1.)
+        supply_pin = config.get('supply_pin', None)
+        if supply_pin is not None:
+            self._supply_adc = ppins.setup_pin('adc', supply_pin)
+            self._supply_adc.setup_adc_sample(0.25, sample_time=0.001,
+                                               sample_count=4)
+            query_adc.register_adc('xl_supply_pa0', self._supply_adc)
+
+        self.gcode.register_command('MALEVICH_XL_STATUS', self.cmd_status,
+                                    desc='XL PB1 ADC and supply status')
+        self.gcode.register_command('MALEVICH_XL_ADC_DEBUG', self.cmd_adc_debug,
+                                    desc='XL PB1 ADC stream timing diagnostics')
+        self.gcode.register_command('MALEVICH_XL_ADC_STATS', self.cmd_adc_stats,
+                                    desc='XL PB1 ADC noise and outlier distribution')
+        self.gcode.register_command('MALEVICH_XL_TARE', self.cmd_tare,
+                                    desc='XL PB1 establish unloaded median baseline')
+        self.gcode.register_command('MALEVICH_XL_SET_THRESHOLD', self.cmd_threshold,
+                                    desc='XL set PB1 contact threshold in mV')
+        self.gcode.register_command('XL_Z_ARM', self.cmd_arm,
+                                    desc='One-shot arm of experimental Z analog homing')
+        self.gcode.register_command('XL_Z_TRIGGER_TEST', self.cmd_trigger_test,
+                                    desc='Stationary MCU trsync test, never moves motors')
+        self.gcode.register_command('XL_Z_FILTER_INFO', self.cmd_filter_info,
+                                    desc='Report MCU SOS spike filter settings')
+        self.gcode.register_command('XL_Z_TEST_BOUNDS', self.cmd_test_bounds,
+                                    desc='Check experimental Z travel bounds without motion')
+        # Do not register the standard probe until explicitly enabled. This
+        # preserves the behavior of old configurations byte-for-byte otherwise.
+        if self.enable_probe_bridge:
+            self._probe_offsets = klipper_probe.ProbeOffsetsHelper(config)
+            self._probe_params = klipper_probe.ProbeParameterHelper(config)
+            self._probe_homing = klipper_probe.DescendToEndstopHelper(
+                config, self, self._probe_offsets, self._probe_params)
+            self._probe_session = klipper_probe.SampleAveragingHelper(
+                config, self._probe_params, self._begin_probe_session)
+            self._probe_cmd = klipper_probe.ProbeCommandHelper(
+                config, self, self.query_endstop)
+            self.printer.add_object('probe', self)
+
+    def _adc_callback(self, samples):
+        self.samples.extend(samples)
+
+    def _value(self):
+        if not self.samples:
+            raise self.printer.command_error('XL PB1: no ADC data')
+        sample_time, frac = self.samples[-1]
+        now_pt = self._mcu.estimated_print_time(self.reactor.monotonic())
+        if now_pt - sample_time > 0.50:
+            raise self.printer.command_error('XL PB1 ADC data stale')
+        return frac * self.vref
+
+    def _tare(self):
+        # Tare is a stationary host preparation step. Buffered ADC serial
+        # reports can arrive in bursts, so wait briefly for enough *recent*
+        # samples rather than rejecting an otherwise healthy stream at once.
+        # A slow/stale sensor still fails closed; this does not soften the
+        # real-time MCU trigger_analog watchdog during homing. Isolated ADC
+        # spikes are excluded by percentile-based stationary noise checks.
+        deadline = self.reactor.monotonic() + self.tare_wait_s
+        min_samples = max(12, self.rate_hz // 10)
+        while True:
+            try:
+                avg, noise, last_time = calculate_baseline(
+                    self.samples, sample_window_s=self.tare_window_s,
+                    min_samples=min_samples,
+                    max_noise_fraction=(self.max_noise_mv / 1000. / self.vref))
+            except ValueError as e:
+                reason = str(e)
+                # A noisy 0.24s window may be transient after XY movement.
+                # Retry until tare_wait_s expires; NEVER accept a noisy window.
+                if (reason == 'no ADC samples'
+                    or reason.startswith('insufficient ADC samples')
+                    or reason.startswith('ADC signal unstable')):
+                    if self.reactor.monotonic() < deadline:
+                        self.reactor.pause(min(self.reactor.monotonic() + 0.05,
+                                               deadline))
+                        continue
+                raise self.printer.command_error('XL Z tare rejected: %s' % e)
+            now_pt = self._mcu.estimated_print_time(self.reactor.monotonic())
+            if now_pt - last_time > 0.50:
+                if self.reactor.monotonic() < deadline:
+                    self.reactor.pause(min(self.reactor.monotonic() + 0.05,
+                                           deadline))
+                    continue
+                raise self.printer.command_error('XL Z tare rejected: stale ADC')
+            break
+
+        avg_v = avg * self.vref
+        if not (self.raw_min_v + 0.05 < avg_v < self.raw_max_v - 0.2):
+            raise self.printer.command_error('XL Z tare rejected: sensor out of range')
+        if abs(avg_v - self.reference_idle_v) * 1000 > self.max_idle_deviation_mv:
+            raise self.printer.command_error(
+                'XL Z tare rejected: unexpected preload/drift %.1f mV'
+                % ((avg_v - self.reference_idle_v) * 1000))
+        self.baseline_frac = avg
+        self._last_tare_noise = noise * self.vref * 1000
+        return avg_v
+
+    def _setup_trigger(self):
+        avg_v = self._tare()
+        threshold_frac = self.threshold_mv / 1000. / self.vref
+        baseline_counts = int(round(self.baseline_frac * ADC_MAX))
+        delta_counts = max(1, int(round(threshold_frac * ADC_MAX)))
+        self._trigger.set_raw_range(
+            int(round(self.raw_min_v / self.vref * ADC_MAX)),
+            int(round(self.raw_max_v / self.vref * ADC_MAX)))
+        sos = self._trigger.get_sos_filter()
+        # sos may be initialized in MCU_trigger_analog's config callback.
+        if sos is None:
+            raise self.printer.command_error('XL Z: MCU analog filter unavailable')
+        sos.set_offset_scale(-baseline_counts, 1.)
+        self._trigger.set_trigger('gt', delta_counts)
+        return avg_v
+
+    # Standard endstop API; mcu.py's homing transport uses this object.
+    def setup_pin(self, pin_type, pin_params):
+        if (pin_type != 'endstop' or pin_params['pin'] != 'virtual_endstop'
+            or pin_params['invert'] or pin_params['pullup']):
+            raise self.printer.config_error(
+                'XL Z requires endstop_pin: malevich_xl_z_probe:virtual_endstop')
+        return self
+
+    def get_mcu(self):
+        return self._mcu
+
+    def add_stepper(self, stepper):
+        self._trigger.get_dispatch().add_stepper(stepper)
+
+    def get_steppers(self):
+        return self._trigger.get_steppers()
+
+    def _check_test_bounds(self, actual_start_z=None):
+        # This check is NOT a physical-distance sensor. The operator must also
+        # confirm a larger real nozzle-to-bed clearance and unobstructed travel.
+        if not self.allow_homing:
+            raise self.printer.command_error(
+                'XL Z homing BLOCKED: allow_homing is false')
+        if self._z_homing_positive_dir is not False:
+            raise self.printer.command_error(
+                'XL Z homing BLOCKED: explicitly set homing_positive_dir: false')
+        if self._z_homing_speed > self.max_test_speed:
+            raise self.printer.command_error(
+                'XL Z homing BLOCKED: homing_speed %.3f > %.3f mm/s'
+                % (self._z_homing_speed, self.max_test_speed))
+        if self._z_retract > 0:
+            raise self.printer.command_error(
+                'XL Z homing BLOCKED: homing_retract_dist must be 0')
+        if self._z_max <= self._z_endstop or self._z_endstop < self._z_min:
+            raise self.printer.command_error(
+                'XL Z homing BLOCKED: invalid Z homing direction/range')
+        # CoreXY Kinematics.home() uses 1.5x range for negative homing.
+        nominal_travel = 1.5 * (self._z_max - self._z_endstop)
+        if nominal_travel > self.max_test_travel_mm + 1e-6:
+            raise self.printer.command_error(
+                'XL Z homing BLOCKED: proposed G28 Z travel %.2f mm > %.2f mm'
+                % (nominal_travel, self.max_test_travel_mm))
+        if actual_start_z is not None:
+            real_commanded = actual_start_z - self._z_endstop
+            if (not math.isfinite(real_commanded)
+                    or real_commanded < -1e-6
+                    or real_commanded > self.max_test_travel_mm + 1e-6):
+                raise self.printer.command_error(
+                    'XL Z homing BLOCKED: actual planned Z travel %.2f mm'
+                    % real_commanded)
+        return nominal_travel
+
+    def _check_all_z_motors(self):
+        names = {s.get_name() for s in self._trigger.get_steppers()}
+        expected = {'stepper_z', 'stepper_z1', 'stepper_z2', 'stepper_z3'}
+        if names != expected:
+            raise self.printer.command_error(
+                'XL Z homing BLOCKED: expected 4 steppers, got %s'
+                % ', '.join(sorted(names)))
+
+    def _on_homing_move_begin(self, hmove):
+        # Runs BEFORE HomingMove computes its print_time and arms trsync.
+        # Any host-side 0.24s tare delay must happen here, not in home_start().
+        if self not in hmove.get_mcu_endstops():
+            return
+        self._home_prepared = False
+        expires = self._arm_expires
+        if not self._probe_active:
+            self._arm_expires = 0.  # consume for legacy G28 only
+        if (not self._probe_active and self.arm_required
+            and (expires <= 0. or self.reactor.monotonic() > expires)):
+            raise self.printer.command_error(
+                'XL Z homing BLOCKED: run XL_Z_ARM CONFIRM=1 before G28 Z')
+        if self._probe_active:
+            # PROBE must only travel a short, bounded distance from a
+            # previously homed position. Its target is position_min, not
+            # the full virtual G28 homing distance.
+            if not self.allow_probing:
+                raise self.printer.command_error('XL standard PROBE is disabled')
+            if self._z_homing_positive_dir is not False:
+                raise self.printer.command_error(
+                    'XL PROBE: homing_positive_dir must be false')
+            if (self._probe_speed is None
+                or self._probe_speed > self.max_probe_speed):
+                raise self.printer.command_error(
+                    'XL PROBE: requested speed exceeds max_probe_speed')
+            start_z = hmove.toolhead.get_position()[2]
+            travel = start_z - self._z_min
+            if (not math.isfinite(travel) or travel <= 0.
+                or travel > self.max_probe_travel_mm):
+                raise self.printer.command_error(
+                    'XL PROBE: %.3f mm travel outside (0, %.3f] mm'
+                    % (travel, self.max_probe_travel_mm))
+        else:
+            self._check_test_bounds(hmove.toolhead.get_position()[2])
+        self._check_all_z_motors()
+        # Flush previously queued motion BEFORE acquiring the unloaded zero.
+        hmove.toolhead.wait_moves()
+        self._setup_trigger()  # no MCU homing is active yet
+        # Pre-arm time reserve; added BEFORE HomingMove captures print_time.
+        # Avoid queuing trigger_analog_home too close to MCU now when
+        # UART retries / ADC reports delay delivery of setup commands.
+        hmove.toolhead.dwell(0.5)
+        self._home_prepared = True
+
+    def home_start(self, print_time, sample_time, sample_count, rest_time,
+                   triggered=True):
+        # No host ADC reads, sleeps, or taring after print_time is captured.
+        prepared = self._home_prepared
+        self._home_prepared = False
+        if not prepared or not (self.allow_homing or
+                                (self._probe_active and self.allow_probing)):
+            raise self.printer.command_error(
+                'XL Z homing BLOCKED: preflight or arm missing')
+        if not triggered:
+            raise self.printer.command_error('XL Z homing expects positive trigger')
+        return self._trigger.home_start(print_time, sample_time, sample_count,
+                                        rest_time, triggered=triggered)
+
+    def home_wait(self, home_end_time):
+        try:
+            return self._trigger.home_wait(home_end_time)
+        finally:
+            self._arm_expires = 0.
+            self._home_prepared = False
+
+    def query_endstop(self, print_time):
+        voltage = self._value()
+        if self.baseline_frac is None:
+            raise self.printer.command_error('XL PB1: run MALEVICH_XL_TARE')
+        return voltage - self.baseline_frac * self.vref > self.threshold_mv / 1000.
+
+    def cmd_tare(self, gcmd):
+        baseline = self._tare()
+        gcmd.respond_info('XL PB1 tare: baseline %.5f V, noise %.2f mV'
+                          % (baseline, self._last_tare_noise))
+
+    def cmd_status(self, gcmd):
+        voltage = self._value()
+        base = self.baseline_frac * self.vref if self.baseline_frac is not None else None
+        if base is None:
+            gcmd.respond_info('XL PB1: %.5f V; not tared (MALEVICH_XL_TARE)'
+                              % voltage)
+        else:
+            delta_mv = (voltage - base) * 1000
+            triggered = int(delta_mv > self.threshold_mv)
+            gcmd.respond_info(
+                'XL PB1: %.5f V, baseline %.5f V, delta %+.1f mV, '
+                'threshold %.1f mV, triggered=%d (diagnostic)'
+                % (voltage, base, delta_mv, self.threshold_mv, triggered))
+        if self._supply_adc is not None:
+            _, frac = self._supply_adc.get_last_value()
+            gcmd.respond_info('XL PA0: ADC %.6f, supply %.3f V'
+                              % (frac, frac * self._supply_fullscale))
+
+    def cmd_adc_debug(self, gcmd):
+        # Diagnostic only; never used to stop motion.
+        if not self.samples:
+            gcmd.respond_info('XL ADC: no samples')
+            return
+        recent = list(self.samples)
+        last_time = recent[-1][0]
+        n240 = sum(1 for t, v in recent if last_time - t <= 0.24)
+        n1000 = sum(1 for t, v in recent if last_time - t <= 1.0)
+        last = recent[-min(64, len(recent)):]
+        span = max(0., last[-1][0] - last[0][0])
+        rate = (len(last) - 1) / span if span > 0. else 0.
+        age = self._mcu.estimated_print_time(self.reactor.monotonic()) - last_time
+        gcmd.respond_info(
+            'XL ADC: buffered=%d, last_240ms=%d, last_1s=%d, '
+            'estimated_rate=%.1f Hz, last_age=%.3f s, PB1=%.5f V'
+            % (len(recent), n240, n1000, rate, age,
+               recent[-1][1] * self.vref))
+
+    def cmd_adc_stats(self, gcmd):
+        # Diagnostics only; do not smooth, replace, or override safety limits.
+        # Percentiles distinguish isolated spikes from broad continuous noise.
+        if not self.samples:
+            gcmd.respond_info('XL ADC STATS: no samples')
+            return
+        recent = list(self.samples)
+        last_time = recent[-1][0]
+        for window in (0.24, 1.0):
+            values = sorted(v * self.vref * 1000. for t, v in recent
+                            if last_time - window <= t <= last_time)
+            n = len(values)
+            if n < 5:
+                gcmd.respond_info('XL ADC STATS %.2fs: only %d samples'
+                                  % (window, n))
+                continue
+            def percentile(q):
+                idx = (n - 1) * q
+                lo = int(idx)
+                hi = min(lo + 1, n - 1)
+                return values[lo] + (values[hi] - values[lo]) * (idx - lo)
+            avg = statistics.mean(values)
+            sd = statistics.pstdev(values)
+            p05, p50, p95 = (percentile(0.05), percentile(0.5),
+                             percentile(0.95))
+            gcmd.respond_info(
+                'XL ADC STATS %.2fs: n=%d mean=%.2f mV, median=%.2f mV, '
+                'min=%.2f, max=%.2f, pp=%.2f mV, p05=%.2f, p95=%.2f, '
+                'p05-p95=%.2f mV, sd=%.2f mV'
+                % (window, n, avg, p50, values[0], values[-1],
+                   values[-1] - values[0], p05, p95, p95 - p05, sd))
+
+    def cmd_threshold(self, gcmd):
+        self.threshold_mv = gcmd.get_float('MV', minval=10., maxval=500.)
+        gcmd.respond_info('XL Z threshold: %.1f mV' % self.threshold_mv)
+
+    def cmd_filter_info(self, gcmd):
+        gcmd.respond_info(
+            'XL Z MCU FILTER: %d SOS first-order lowpass sections, '
+            'cutoff %.1f Hz, ADC %d Hz; applied before MCU trigger_analog; '
+            'homing_allowed=%s'
+            % (self._mcu_filter_stages, self.mcu_filter_hz, self.rate_hz,
+               self.allow_homing))
+
+    def cmd_test_bounds(self, gcmd):
+        # A read-only preview is available even while motion is disabled.
+        distance = 1.5 * (self._z_max - self._z_endstop)
+        gcmd.respond_info(
+            'XL Z PREVIEW: planned search %.2f mm at %.2f mm/s; '
+            'limit %.2f mm / %.2f mm/s; allow_homing=%s; NO MOVEMENT'
+            % (distance, self._z_homing_speed, self.max_test_travel_mm,
+               self.max_test_speed, self.allow_homing))
+        try:
+            self._check_test_bounds()
+            self._check_all_z_motors()
+        except self.printer.command_error as exc:
+            gcmd.respond_info('XL Z BOUNDS: BLOCKED (%s)' % exc)
+            return
+        gcmd.respond_info(
+            'XL Z BOUNDS: SOFTWARE PRECHECK OK. Physical clearance and '
+            'motion direction are NOT verified.')
+
+    def cmd_trigger_test(self, gcmd):
+        # Stationary end-to-end MCU analog / trsync verification.  This uses
+        # real MCU trigger_analog HOME/WAIT calls, but issues NO G-code move.
+        # Must stay disabled while experimental G28 Z could be enabled.
+        if self.allow_homing:
+            raise gcmd.error('XL_Z_TRIGGER_TEST requires allow_homing: False')
+        timeout = gcmd.get_float('SECONDS', 4., minval=1., maxval=10.)
+        toolhead = self.printer.lookup_object('toolhead')
+        # Wait for ALL already queued moves before dispatching stepper_stop.
+        # Do not test while printing or while other clients issue moves.
+        toolhead.wait_moves()
+        self._setup_trigger()  # tare unloaded; set raw range, threshold and MCU offset
+        print_time = toolhead.get_last_move_time()
+        # This starts the SAME trigger_analog+trsync path that G28 Z will use,
+        # but does NOT schedule motion.  Result is nonzero only for MCU trigger.
+        self._trigger.home_start(print_time, 0., 0, 0.)
+        trigger_time = self._trigger.home_wait(print_time + timeout)
+        if trigger_time:
+            gcmd.respond_info(
+                'XL Z MCU TRSYNC: HIT (manual pressure detected; no movement)')
+        else:
+            gcmd.respond_info('XL Z MCU TRSYNC: TIMEOUT (no trigger; no movement)')
+
+    def cmd_arm(self, gcmd):
+        if not self.arm_required:
+            gcmd.respond_info('XL Z: arm_required=False; G28 Z can run directly after preflight')
+            return
+        if not self.allow_homing:
+            raise gcmd.error('XL Z cannot arm: allow_homing=false in config')
+        if gcmd.get_int('CONFIRM', 0) != 1:
+            raise gcmd.error('XL Z requires XL_Z_ARM CONFIRM=1')
+        # Reject unsafe G28 parameters before arming anything.
+        self._check_test_bounds()
+        self._check_all_z_motors()
+        # The arming operation itself checks unloaded sensor baseline.
+        self._tare()
+        self._arm_expires = self.reactor.monotonic() + self.arm_seconds
+        gcmd.respond_info('XL Z armed for ONE homing start (%.0fs). '
+                          'Verify a physical clear travel limit first.'
+                          % self.arm_seconds)
+
+    # --- Optional Klipper standard Probe API; MCU trigger path is unchanged ---
+    def get_probe_params(self, gcmd=None):
+        return self._probe_params.get_probe_params(gcmd)
+
+    def get_offsets(self, gcmd=None):
+        return self._probe_offsets.get_offsets(gcmd)
+
+    def start_probe_session(self, gcmd):
+        if not self.allow_probing:
+            raise self.printer.command_error(
+                'XL standard PROBE disabled: set allow_probing: True '
+                'only after stationary MCU trigger tests')
+        return self._probe_session.start_probe_session(gcmd)
+
+    def _begin_probe_session(self, gcmd):
+        self._probe_homing.clear_trigger_positions()
+        return self
+
+    def run_probe(self, gcmd):
+        # Only the standard probe session may set this flag. Do not touch
+        # legacy G28 Z, calibration module, or their existing MCU endstop.
+        speed = self._probe_params.get_probe_params(gcmd)['probe_speed']
+        if speed > self.max_probe_speed:
+            raise self.printer.command_error(
+                'XL PROBE speed %.3f exceeds %.3f mm/s'
+                % (speed, self.max_probe_speed))
+        self._probe_speed = speed
+        self._probe_active = True
+        try:
+            self._probe_homing.descend_until_trigger(gcmd)
+        finally:
+            self._probe_active = False
+            self._probe_speed = None
+
+    def pull_probed_results(self):
+        return self._probe_homing.pull_trigger_positions()
+
+    def end_probe_session(self):
+        self._probe_active = False
+        self._probe_speed = None
+        self._probe_homing.clear_trigger_positions()
+
+    def get_status(self, eventtime):
+        status = {'armed': self._arm_expires > eventtime,
+                'baseline_v': (self.baseline_frac * self.vref
+                               if self.baseline_frac is not None else None),
+                'threshold_mv': self.threshold_mv,
+                'homing_allowed': self.allow_homing,
+                'mcu_filter_hz': self.mcu_filter_hz,
+                'max_test_travel_mm': self.max_test_travel_mm,
+                'arm_required': self.arm_required,
+                'probe_bridge_enabled': self.enable_probe_bridge,
+                'probing_allowed': self.allow_probing}
+        if self.enable_probe_bridge:
+            status.update(self._probe_cmd.get_status(eventtime))
+        return status
+
+
+def load_config(config):
+    return MalevichXLZProbe(config)

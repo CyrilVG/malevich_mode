@@ -1,0 +1,9 @@
+Malevich XL tension map -- DIAGNOSTIC ONLY
+49 XY points, 3 ADC measurements, forward and reverse scans; NO Z MOVEMENTS
+Forward park: 1.59077 V, noise 8.1 mV, end drift -82.2 mV
+Reverse park: 1.50857 V, noise 6.4 mV, end drift +47.5 mV
+Worst forward/reverse disagreement 135.4 mV
+Worst repeat spread 1.6 mV
+Max positive XY shift +158.3 mV; residual threshold margin 41.7 mV
+WARNING: verify hysteresis, baseline drift, and Z dependence
+This map is not automatically applied to a probe trigger; MCU unchanged.

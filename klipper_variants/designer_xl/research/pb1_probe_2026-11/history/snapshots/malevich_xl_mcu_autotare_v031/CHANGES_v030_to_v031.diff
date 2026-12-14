@@ -1,0 +1,165 @@
+--- malevich_xl_z_probe_v0.3.0.py
++++ malevich_xl_z_probe_v0.3.1.py
+@@ -1,4 +1,4 @@
+-# PICASO Designer XL - PB1 analog MCU endstop + optional Probe bridge v0.3.0.
++# PICASO Designer XL - PB1 analog MCU endstop + optional Probe bridge v0.3.1 (safe adaptive tare).
+ # Uses Klipper's native MCU trigger_analog + trsync. No Raspberry Pi polling
+ # is used for stopping a homing move. Requires Klipper MCU firmware compiled
+ # with WANT_ADC and WANT_TRIGGER_ANALOG.
+@@ -134,6 +134,12 @@
+                                                  above=0.1, below=self.vref)
+         self.max_idle_deviation_mv = config.getfloat('max_idle_deviation_mv', 80.,
+                                                        minval=10., maxval=300.)
++        # Safety: 500mV is a MANUAL, physically-confirmed rebase envelope.
++        # Automatic pre-contact taring keeps the narrow guard above.
++        self.manual_idle_limit_mv = config.getfloat('manual_idle_limit_mv', 500.,
++                                                     minval=30., maxval=1000.)
++        self._approved_idle_v = self.reference_idle_v
++        self._last_tare_at = None
+         self.raw_min_v = config.getfloat('raw_min_voltage', 0.20,
+                                           minval=0., below=self.vref)
+         self.raw_max_v = config.getfloat('raw_max_voltage', 3.27,
+@@ -222,6 +228,10 @@
+                                     desc='XL PB1 ADC noise and outlier distribution')
+         self.gcode.register_command('MALEVICH_XL_TARE', self.cmd_tare,
+                                     desc='XL PB1 establish unloaded median baseline')
++        self.gcode.register_command('XL_Z_ACCEPT_IDLE', self.cmd_accept_idle,
++                                    desc='Manually approve stable unloaded PB1 baseline')
++        self.gcode.register_command('XL_Z_IDLE_STATUS', self.cmd_idle_status,
++                                    desc='Show approved and last tare baselines')
+         self.gcode.register_command('MALEVICH_XL_SET_THRESHOLD', self.cmd_threshold,
+                                     desc='XL set PB1 contact threshold in mV')
+         self.gcode.register_command('XL_Z_ARM', self.cmd_arm,
+@@ -257,13 +267,9 @@
+             raise self.printer.command_error('XL PB1 ADC data stale')
+         return frac * self.vref
+ 
+-    def _tare(self):
+-        # Tare is a stationary host preparation step. Buffered ADC serial
+-        # reports can arrive in bursts, so wait briefly for enough *recent*
+-        # samples rather than rejecting an otherwise healthy stream at once.
+-        # A slow/stale sensor still fails closed; this does not soften the
+-        # real-time MCU trigger_analog watchdog during homing. Isolated ADC
+-        # spikes are excluded by percentile-based stationary noise checks.
++    def _read_stable_idle(self):
++        # Collect a stationary baseline from fresh PB1 readings.  Keep the
++        # legacy percentile noise gate and raw ADC saturation checks.
+         deadline = self.reactor.monotonic() + self.tare_wait_s
+         min_samples = max(12, self.rate_hz // 10)
+         while True:
+@@ -274,8 +280,6 @@
+                     max_noise_fraction=(self.max_noise_mv / 1000. / self.vref))
+             except ValueError as e:
+                 reason = str(e)
+-                # A noisy 0.24s window may be transient after XY movement.
+-                # Retry until tare_wait_s expires; NEVER accept a noisy window.
+                 if (reason == 'no ADC samples'
+                     or reason.startswith('insufficient ADC samples')
+                     or reason.startswith('ADC signal unstable')):
+@@ -285,24 +289,87 @@
+                         continue
+                 raise self.printer.command_error('XL Z tare rejected: %s' % e)
+             now_pt = self._mcu.estimated_print_time(self.reactor.monotonic())
+-            if now_pt - last_time > 0.50:
++            if now_pt - last_time > 0.50 or last_time > now_pt + 0.05:
+                 if self.reactor.monotonic() < deadline:
+                     self.reactor.pause(min(self.reactor.monotonic() + 0.05,
+                                            deadline))
+                     continue
+                 raise self.printer.command_error('XL Z tare rejected: stale ADC')
+             break
+-
+         avg_v = avg * self.vref
+         if not (self.raw_min_v + 0.05 < avg_v < self.raw_max_v - 0.2):
+             raise self.printer.command_error('XL Z tare rejected: sensor out of range')
+-        if abs(avg_v - self.reference_idle_v) * 1000 > self.max_idle_deviation_mv:
+-            raise self.printer.command_error(
+-                'XL Z tare rejected: unexpected preload/drift %.1f mV'
+-                % ((avg_v - self.reference_idle_v) * 1000))
++        return avg, noise, last_time
++
++    def _tare(self):
++        # Invoked before *every* MCU-triggered G28/PROBE; do not cache a tare
++        # for 3-5 min, as XY/PTFE load may change on the very next movement.
++        # Compare against the fixed, previously approved unloaded reference,
++        # NOT the last automatic tare (that could slowly absorb real contact).
++        avg, noise, last_time = self._read_stable_idle()
++        avg_v = avg * self.vref
++        deviation_mv = (avg_v - self._approved_idle_v) * 1000.
++        if abs(deviation_mv) > self.max_idle_deviation_mv:
++            raise self.printer.command_error(
++                'XL Z tare rejected: offset %+.1f mV from approved idle %.5f V '
++                '(auto limit %.1f mV). If nozzle is PHYSICALLY CLEAR, '
++                'use XL_Z_ACCEPT_IDLE CONFIRM=1 NOZZLE_CLEAR=1'
++                % (deviation_mv, self._approved_idle_v,
++                   self.max_idle_deviation_mv))
+         self.baseline_frac = avg
+-        self._last_tare_noise = noise * self.vref * 1000
++        self._last_tare_noise = noise * self.vref * 1000.
++        self._last_tare_at = self.reactor.monotonic()
+         return avg_v
++
++    def cmd_accept_idle(self, gcmd):
++        # This operation can never independently prove that a nozzle is not
++        # already touching the bed.  Require an explicit human confirmation.
++        if (gcmd.get_int('CONFIRM', 0) != 1
++            or gcmd.get_int('NOZZLE_CLEAR', 0) != 1):
++            raise gcmd.error('Physical clearance required: '
++                             'XL_Z_ACCEPT_IDLE CONFIRM=1 NOZZLE_CLEAR=1')
++        if (self._probe_active or self._home_prepared
++            or self._arm_expires > self.reactor.monotonic()):
++            raise gcmd.error('XL Z idle approval refused while armed or probing')
++        toolhead = self.printer.lookup_object('toolhead')
++        toolhead.wait_moves()
++        begin_pt = self._mcu.estimated_print_time(self.reactor.monotonic())
++        # Ensure the stationary window is newer than the last queued move.
++        self.reactor.pause(self.reactor.monotonic() +
++                           max(0.40, self.tare_window_s + 0.10))
++        avg, noise, last_time = self._read_stable_idle()
++        if last_time < begin_pt + self.tare_window_s:
++            raise gcmd.error('XL Z idle approval rejected: no fresh ADC window')
++        avg_v = avg * self.vref
++        offset_mv = (avg_v - self.reference_idle_v) * 1000.
++        if abs(offset_mv) > self.manual_idle_limit_mv:
++            raise gcmd.error(
++                'XL Z idle approval rejected: %+.1f mV from configured idle '
++                '(manual envelope %.1f mV)' % (offset_mv,
++                                               self.manual_idle_limit_mv))
++        # Only approved here, in RAM, after physically checking nozzle clearance.
++        # A Klipper restart discards this reference; no SAVE_CONFIG occurs.
++        self._approved_idle_v = avg_v
++        self.baseline_frac = avg
++        self._last_tare_noise = noise * self.vref * 1000.
++        self._last_tare_at = self.reactor.monotonic()
++        self._arm_expires = 0.
++        gcmd.respond_info(
++            'XL Z unloaded idle accepted %.5f V (offset %+.1f mV from config, '
++            'noise %.1f mV p05-p95). RAM only; every G28/PROBE will still '
++            'tare, with auto limit %.1f mV.'
++            % (avg_v, offset_mv, self._last_tare_noise,
++               self.max_idle_deviation_mv))
++
++    def cmd_idle_status(self, gcmd):
++        age = None if self._last_tare_at is None else max(
++            0., self.reactor.monotonic() - self._last_tare_at)
++        gcmd.respond_info(
++            'XL Z idle: configured %.5f V; approved %.5f V; '
++            'last tare %s; auto guard +/-%.1f mV; manual envelope +/-%.1f mV'
++            % (self.reference_idle_v, self._approved_idle_v,
++               'none' if age is None else '%.0f s ago' % age,
++               self.max_idle_deviation_mv, self.manual_idle_limit_mv))
+ 
+     def _setup_trigger(self):
+         avg_v = self._tare()
+@@ -649,7 +716,10 @@
+                 'max_test_travel_mm': self.max_test_travel_mm,
+                 'arm_required': self.arm_required,
+                 'probe_bridge_enabled': self.enable_probe_bridge,
+-                'probing_allowed': self.allow_probing}
++                'probing_allowed': self.allow_probing,
++                'approved_idle_v': self._approved_idle_v,
++                'last_tare_age_s': (None if self._last_tare_at is None else
++                                    max(0., eventtime-self._last_tare_at))}
+         if self.enable_probe_bridge:
+             status.update(self._probe_cmd.get_status(eventtime))
+         return status

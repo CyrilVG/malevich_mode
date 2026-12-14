@@ -1,0 +1,9 @@
+# OPTIONAL example, not automatically installed. All coordinates must
+# lie on the actual print surface and satisfy the module glass-zone guard.
+[bed_mesh]
+speed: 50
+horizontal_move_z: 2.0
+mesh_min: 30,30
+mesh_max: 300,280
+probe_count: 3,3
+algorithm: lagrange

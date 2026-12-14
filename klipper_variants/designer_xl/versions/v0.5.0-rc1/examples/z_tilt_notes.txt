@@ -1,0 +1,7 @@
+The device had 4 independent Z motors. Your [z_tilt] z_positions must match
+ACTUAL motor order. Do not copy positions from a different XL board.
+Use measured probe points: X30/Y30, X300/Y30, X300/Y280, X30/Y280 (verify glass).
+Initial diagnostics: Z_TILT_ADJUST PROBE_SPEED=0.15 HORIZONTAL_MOVE_Z=2 RETRIES=0
+Two passes measured ranges 0.16250 mm and 0.16625 mm; the saddle-shaped
+non-planarity was not improved by standard Klipper z_tilt (plane fit only).
+This is not an automatic 4-corner leveling release.

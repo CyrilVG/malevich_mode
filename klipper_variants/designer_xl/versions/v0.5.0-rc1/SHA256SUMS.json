@@ -1,0 +1,14 @@
+{
+  "CHANGELOG.md": "005e41813a5f04ce21e8cf4c5a0430030a6f42e72d2399e26f20bcf4c8c6ae25",
+  "LICENSE": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986",
+  "README_RU.md": "e0c0bb82f8fb9bc904112af6a4c8369fc4a2f4029944c18c659747848e3cba9d",
+  "docs/VALIDATION_LOG_RU.md": "04db65fa62cdd8300dad30ac41886aea0c64c3b3f27b949631710057d3fb031d",
+  "examples/xl_bed_mesh.cfg.example": "5c601b875ec626f95de69b09cc9583004737567c5de61a210772d98d4559b9a7",
+  "examples/xl_g28_macro.cfg.example": "8750804df48f5f8e404694b7a8c19c90fd2a17fc6eabd0881e4dbb2244f7dbaf",
+  "examples/xl_z_probe.cfg.example": "37f1991b660bac2575b6ce32bdc479abde3acd4f1fb2b4c5d9f0eb8b610245a9",
+  "examples/z_tilt_notes.txt": "998dd69b0cd32d1717386438d075002554c2760c067126def280bc2d5e78bf0d",
+  "install.py": "3411b654a0f2898e82848a72b3bfd6558138d5344cb3e6db6bf60fc374b1fe17",
+  "payload/malevich_xl_z_probe.py": "c979de718181b45d9ffa6ed8b01563aa418ccd17d76d7c4eda8e82d0d846a3fe",
+  "tests/test_release.py": "ce92c50175fe5bac36ee3a9b5c96f71af16535634dd85fb353e6d7ec71c7775f",
+  "tools/set_ftdi_latency.py": "3ee62bacd1adafd8c6669875fa71aa825f5fea51b4c4855cc57121a404f7af6a"
+}

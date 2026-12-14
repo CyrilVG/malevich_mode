@@ -1,0 +1,496 @@
+{
+  "scope": "PB1 XL research 12-16 Nov 2026",
+  "archived_on": "2026-12-14",
+  "files": [
+    {
+      "path": "history/snapshots/malevich_xl_probe_toolkit_v022/payload/malevich_xl_z_probe.py",
+      "bytes": 16489,
+      "git_blob_sha": "be87119fcb6fc645eaf871eba1a9ef7df2319ee6"
+    },
+    {
+      "path": "history/snapshots/malevich_xl_probe_toolkit_v022/payload/xl_z_probe.cfg",
+      "bytes": 1262,
+      "git_blob_sha": "c2ca8f974ff39c5bccb6d31c57be873e8e4d8414"
+    },
+    {
+      "path": "history/snapshots/malevich_xl_probe_toolkit_v022/malevich_xl_tool.py",
+      "bytes": 25285,
+      "git_blob_sha": "389bc53db17a9313659895c3b9c12be80a284b5a"
+    },
+    {
+      "path": "history/snapshots/malevich_xl_probe_toolkit_v022/README_RU.md",
+      "bytes": 8206,
+      "git_blob_sha": "f02591764935c3317b5a5f547e4af6559d084835"
+    },
+    {
+      "path": "history/snapshots/malevich_xl_probe_toolkit_v022/TEST_PLAN_RU.md",
+      "bytes": 10919,
+      "git_blob_sha": "b5b53954881729f3cb35198d19d97fbdac126b5a"
+    },
+    {
+      "path": "history/snapshots/malevich_xl_probe_toolkit_v022/tests/probe_selftest.py",
+      "bytes": 6207,
+      "git_blob_sha": "3bf82e6fbcfc538c4af1575bf53456a35ad56bd2"
+    },
+    {
+      "path": "history/snapshots/malevich_xl_probe_toolkit_v022/tests/test_toolkit.py",
+      "bytes": 6575,
+      "git_blob_sha": "a18f80cbafb7366e85fb08ead22b5dd4095703e7"
+    },
+    {
+      "path": "history/snapshots/malevich_xl_mcu_probe_bridge_v030/payload/malevich_xl_z_probe.py",
+      "bytes": 33184,
+      "git_blob_sha": "249d284140a351ab8c5524293431e1f59c2bb58f"
+    },
+    {
+      "path": "history/snapshots/malevich_xl_mcu_probe_bridge_v030/bridge_tool.py",
+      "bytes": 5275,
+      "git_blob_sha": "666e4f9721ce5331851e857d49b57357666493a4"
+    },
+    {
+      "path": "history/snapshots/malevich_xl_mcu_probe_bridge_v030/README_RU.md",
+      "bytes": 8453,
+      "git_blob_sha": "390887cc4f46429ae80d3799bb942f6bc6aa6ba8"
+    },
+    {
+      "path": "history/snapshots/malevich_xl_mcu_probe_bridge_v030/TEST_PLAN_RU.md",
+      "bytes": 4536,
+      "git_blob_sha": "461f9c1e1ce4573be33fa5ffc181f9a1e3da1f6c"
+    },
+    {
+      "path": "history/snapshots/malevich_xl_mcu_probe_bridge_v030/tests/test_bridge.py",
+      "bytes": 4076,
+      "git_blob_sha": "b2a6449a4b2cb881c3713e517cd6593b29b4f1da"
+    },
+    {
+      "path": "history/snapshots/malevich_xl_mcu_probe_bridge_v030/tests/test_installer.py",
+      "bytes": 2192,
+      "git_blob_sha": "095454d59d26ec8f90db273625b8eefcb43c74e1"
+    },
+    {
+      "path": "history/snapshots/malevich_xl_mcu_autotare_v031/payload/malevich_xl_z_probe.py",
+      "bytes": 37237,
+      "git_blob_sha": "4fee24bde353b7870bf441d5db9ffcc3beb18239"
+    },
+    {
+      "path": "history/snapshots/malevich_xl_mcu_autotare_v031/tool.py",
+      "bytes": 4784,
+      "git_blob_sha": "a1a1ba8f349fa3a0c179fec4fbda9c65008d6f1b"
+    },
+    {
+      "path": "history/snapshots/malevich_xl_mcu_autotare_v031/README_RU.md",
+      "bytes": 7830,
+      "git_blob_sha": "8ffa453e76f54f003080180514e8f90b5b3cc470"
+    },
+    {
+      "path": "history/snapshots/malevich_xl_mcu_autotare_v031/TEST_PLAN_RU.md",
+      "bytes": 2629,
+      "git_blob_sha": "13bdd96763c9b03fa9d1996077d66ce7f0b6fd65"
+    },
+    {
+      "path": "history/snapshots/malevich_xl_mcu_autotare_v031/CHANGES_v030_to_v031.diff",
+      "bytes": 9449,
+      "git_blob_sha": "6c7cfc18836d3b69519200a018aac8f1b8c94f0c"
+    },
+    {
+      "path": "history/snapshots/malevich_xl_mcu_autotare_v031/tests/test_autotare.py",
+      "bytes": 4607,
+      "git_blob_sha": "7c9e1964034874a0b37424bb4a7bc277f2ccc87c"
+    },
+    {
+      "path": "history/snapshots/malevich_xl_mcu_probe_final_v033/payload/malevich_xl_z_probe.py",
+      "bytes": 45664,
+      "git_blob_sha": "71e5303e80680800161f8103da1b6541135a9a9d"
+    },
+    {
+      "path": "history/snapshots/malevich_xl_mcu_probe_final_v033/install.py",
+      "bytes": 9291,
+      "git_blob_sha": "9597e854483c8c70da9f10fdc60501b0e90ff827"
+    },
+    {
+      "path": "history/snapshots/malevich_xl_mcu_probe_final_v033/README_RU.md",
+      "bytes": 6826,
+      "git_blob_sha": "060ff81f118c2a4ba45cebb4f0b5f21926885507"
+    },
+    {
+      "path": "history/snapshots/malevich_xl_mcu_probe_final_v033/CHANGELOG.md",
+      "bytes": 1099,
+      "git_blob_sha": "1bc07fcc3a6bb7cebe2c623f4bba0075119fd4eb"
+    },
+    {
+      "path": "history/snapshots/malevich_xl_mcu_probe_final_v033/tests/test_logic.py",
+      "bytes": 3429,
+      "git_blob_sha": "c75a875887c78782405a300810fe79f54d01af76"
+    },
+    {
+      "path": "history/snapshots/malevich_xl_mcu_probe_final_v033/tests/test_final.py",
+      "bytes": 4597,
+      "git_blob_sha": "85c898f59acf1b80d9fdf14ed02988eb7dac82ac"
+    },
+    {
+      "path": "history/snapshots/malevich_xl_z_range_force_v034/payload/malevich_xl_z_range_force.py",
+      "bytes": 13851,
+      "git_blob_sha": "dfa1a22ea589e6a8251979ae1668727ab34f877d"
+    },
+    {
+      "path": "history/snapshots/malevich_xl_z_range_force_v034/payload/xl_z_range_force.cfg",
+      "bytes": 266,
+      "git_blob_sha": "f352f0eac1c4093679ff2dce9dbddda5eea93666"
+    },
+    {
+      "path": "history/snapshots/malevich_xl_z_range_force_v034/README_RU.md",
+      "bytes": 7435,
+      "git_blob_sha": "c336be9bbab3a27fcc049b3f0efcf84d2d4d1382"
+    },
+    {
+      "path": "history/snapshots/malevich_xl_z_range_force_v034/CHANGELOG.md",
+      "bytes": 749,
+      "git_blob_sha": "9d0daaedce51bbd3fdea58a04b2323034e115d1c"
+    },
+    {
+      "path": "history/snapshots/malevich_xl_z_range_force_v034/install.py",
+      "bytes": 5417,
+      "git_blob_sha": "f532f5a21e8f668feaf707e39f0150174b756658"
+    },
+    {
+      "path": "history/snapshots/malevich_xl_z_range_force_v034/tests/test_diagnostics.py",
+      "bytes": 8484,
+      "git_blob_sha": "0227b1041cefedee5c1d77ca1e603bca3c86bb93"
+    },
+    {
+      "path": "history/snapshots/malevich_xl_force_auto_v035/payload/malevich_xl_force_auto.py",
+      "bytes": 17486,
+      "git_blob_sha": "fdb3d6e721aa9d0b12ad9bb1762b21991bb8c80f"
+    },
+    {
+      "path": "history/snapshots/malevich_xl_force_auto_v035/payload/xl_force_auto.cfg",
+      "bytes": 272,
+      "git_blob_sha": "b8c4aa1e036d7d814875302dd1f56465c7e08740"
+    },
+    {
+      "path": "history/snapshots/malevich_xl_force_auto_v035/README_RU.md",
+      "bytes": 10212,
+      "git_blob_sha": "c9fe0a523d12161f0821d6bc7539896db8197948"
+    },
+    {
+      "path": "history/snapshots/malevich_xl_force_auto_v035/CHANGELOG.md",
+      "bytes": 860,
+      "git_blob_sha": "0e81a76d76f57076b8585ae089bbfe58152b18ff"
+    },
+    {
+      "path": "history/snapshots/malevich_xl_force_auto_v035/install.py",
+      "bytes": 5202,
+      "git_blob_sha": "21b324d26aab803560753373ce8de7d0d014a91c"
+    },
+    {
+      "path": "history/snapshots/malevich_xl_force_auto_v035/tests/test_auto.py",
+      "bytes": 9784,
+      "git_blob_sha": "e62ec70c2a98c8a30c3434045959b77b7b3b6f30"
+    },
+    {
+      "path": "history/snapshots/malevich_xl_force_auto_v036_hotfix/payload/malevich_xl_force_auto.py",
+      "bytes": 17487,
+      "git_blob_sha": "ec44bda3decb52da981cdd9a5d27cff24e344465"
+    },
+    {
+      "path": "history/snapshots/malevich_xl_force_auto_v036_hotfix/README_RU.md",
+      "bytes": 3912,
+      "git_blob_sha": "53d81793a29eea65d77d6a237b7b161999ad8b64"
+    },
+    {
+      "path": "history/snapshots/malevich_xl_force_auto_v036_hotfix/CHANGELOG.md",
+      "bytes": 512,
+      "git_blob_sha": "cdb268b1c694ad2d86b13f5007e20294254fbfb8"
+    },
+    {
+      "path": "history/snapshots/malevich_xl_force_auto_v036_hotfix/hotfix.py",
+      "bytes": 6181,
+      "git_blob_sha": "0b748b39870c852fdbc43a90e9f0732ed012f032"
+    },
+    {
+      "path": "history/snapshots/malevich_xl_force_auto_v036_hotfix/tests/test_auto.py",
+      "bytes": 11638,
+      "git_blob_sha": "869b09164ca3edefb65366c1c3a6ad38f4ff0933"
+    },
+    {
+      "path": "history/snapshots/malevich_xl_force_auto_v037_hotfix/payload/malevich_xl_force_auto.py",
+      "bytes": 18501,
+      "git_blob_sha": "7f3be9cb979561d15bc08256cc1a7b5e45cc5b38"
+    },
+    {
+      "path": "history/snapshots/malevich_xl_force_auto_v037_hotfix/README_RU.md",
+      "bytes": 4930,
+      "git_blob_sha": "e017800a0df43d276c29ab5a9caeb826a8ab6ee4"
+    },
+    {
+      "path": "history/snapshots/malevich_xl_force_auto_v037_hotfix/CHANGELOG.md",
+      "bytes": 1129,
+      "git_blob_sha": "13402b143f20edaeae3cc6a249a0a354f45ee0d4"
+    },
+    {
+      "path": "history/snapshots/malevich_xl_force_auto_v037_hotfix/hotfix.py",
+      "bytes": 6497,
+      "git_blob_sha": "b2fc4dcaed313f35e931af59f6002b3df1258522"
+    },
+    {
+      "path": "history/snapshots/malevich_xl_force_auto_v037_hotfix/tests/test_auto.py",
+      "bytes": 14376,
+      "git_blob_sha": "e836ffbea41521b9c33460d9503f7a34247cded9"
+    },
+    {
+      "path": "history/snapshots/malevich_xl_probe_v040_final/payload/malevich_xl_z_probe.py",
+      "bytes": 54885,
+      "git_blob_sha": "b4a29bd638d4f31023f99a495d962888c1f2eba7"
+    },
+    {
+      "path": "history/snapshots/malevich_xl_probe_v040_final/payload/xl_bed_mesh.cfg",
+      "bytes": 264,
+      "git_blob_sha": "adb6ba51a6a472b4f409630da750011d56dd7390"
+    },
+    {
+      "path": "history/snapshots/malevich_xl_probe_v040_final/README_RU.md",
+      "bytes": 11046,
+      "git_blob_sha": "40954d7f577214579056a18a14066f6325c7b154"
+    },
+    {
+      "path": "history/snapshots/malevich_xl_probe_v040_final/CHANGELOG.md",
+      "bytes": 935,
+      "git_blob_sha": "bfcb21999129a8f6922e382fb7233b3eb9e2d108"
+    },
+    {
+      "path": "history/snapshots/malevich_xl_probe_v040_final/install.py",
+      "bytes": 11554,
+      "git_blob_sha": "431fab648b58e37633226b70ed822f729fb9b659"
+    },
+    {
+      "path": "history/snapshots/malevich_xl_probe_v040_final/tests/test_probe_logic.py",
+      "bytes": 3445,
+      "git_blob_sha": "609c4074f0a1508e097f2a221ba60654b064ab59"
+    },
+    {
+      "path": "history/snapshots/malevich_xl_probe_v040_final/tests/test_installer.py",
+      "bytes": 3776,
+      "git_blob_sha": "55251922de6c60f50106290478531aaa473e958d"
+    },
+    {
+      "path": "history/snapshots/malevich_xl_tension_map_v01/make_scans.py",
+      "bytes": 1938,
+      "git_blob_sha": "d7bd7eba35aed4c6b2f3dbfeedfa53ac6270fa0a"
+    },
+    {
+      "path": "history/snapshots/malevich_xl_tension_map_v01/analyze_map.py",
+      "bytes": 6502,
+      "git_blob_sha": "1dd2e7e59ac1f1f678d627f0bf5260d5ec22e1e0"
+    },
+    {
+      "path": "history/snapshots/malevich_xl_tension_map_v01/xl_map_forward.gcode",
+      "bytes": 6702,
+      "git_blob_sha": "f07bf6900bada2cc24ba445dec432798a9988688"
+    },
+    {
+      "path": "history/snapshots/malevich_xl_tension_map_v01/xl_map_reverse.gcode",
+      "bytes": 6702,
+      "git_blob_sha": "32103e34ad08f934de68405ea6f7616ec4ee01f4"
+    },
+    {
+      "path": "history/snapshots/malevich_xl_tension_map_v01/README_RU.md",
+      "bytes": 7634,
+      "git_blob_sha": "85716533c5afdaa0abc10421b0e71ade25844389"
+    },
+    {
+      "path": "history/snapshots/malevich_xl_tension_map_v01/test_map.py",
+      "bytes": 3083,
+      "git_blob_sha": "d9d7c7bd49a1b72104a1ae4d6c2d16841d2e4dfc"
+    },
+    {
+      "path": "history/snapshots/malevich_xl_tension_auto_v02/malevich_xl_tension_map.py",
+      "bytes": 14875,
+      "git_blob_sha": "cdc2adf388bbfc111b72b82bd054ba4bf4de1803"
+    },
+    {
+      "path": "history/snapshots/malevich_xl_tension_auto_v02/xl_tension_map.cfg",
+      "bytes": 293,
+      "git_blob_sha": "744e1f6da3bc9186b59eaa645e05a9ece70a1583"
+    },
+    {
+      "path": "history/snapshots/malevich_xl_tension_auto_v02/README_RU.md",
+      "bytes": 4689,
+      "git_blob_sha": "5b2ea424991c65547d21ba262f2a58fafe45524f"
+    },
+    {
+      "path": "history/snapshots/malevich_xl_tension_auto_v02/install.py",
+      "bytes": 6009,
+      "git_blob_sha": "161bd32ad71c2a31afb870857e4061870e609bdc"
+    },
+    {
+      "path": "history/snapshots/malevich_xl_tension_auto_v02/tests/test_auto.py",
+      "bytes": 4858,
+      "git_blob_sha": "153819ffdc920020e6fb3f4e8c3c3433f0789eea"
+    },
+    {
+      "path": "history/snapshots/malevich_xl_tension_auto_v022_hotfix/malevich_xl_tension_map.py",
+      "bytes": 16241,
+      "git_blob_sha": "c166601b2e479d6a7cfb2ec2aba16e93e61d16eb"
+    },
+    {
+      "path": "history/snapshots/malevich_xl_tension_auto_v022_hotfix/README_RU.md",
+      "bytes": 3268,
+      "git_blob_sha": "aadaa7c92aae3159058947e07821316e2ebaf89b"
+    },
+    {
+      "path": "history/snapshots/malevich_xl_tension_auto_v022_hotfix/hotfix.py",
+      "bytes": 3839,
+      "git_blob_sha": "462806011031ef6640ffb100ad9c0ccb8214ab84"
+    },
+    {
+      "path": "history/snapshots/malevich_xl_tension_auto_v022_hotfix/tests/test_hotfix.py",
+      "bytes": 5519,
+      "git_blob_sha": "a8a0a54d72bc02904334c41f671cfb045cd7413a"
+    },
+    {
+      "path": "history/snapshots/malevich_xl_legacy_review_v1/payload/malevich_xl_z_probe.py",
+      "bytes": 16489,
+      "git_blob_sha": "be87119fcb6fc645eaf871eba1a9ef7df2319ee6"
+    },
+    {
+      "path": "history/snapshots/malevich_xl_legacy_review_v1/payload/xl_z_probe.cfg",
+      "bytes": 1262,
+      "git_blob_sha": "c2ca8f974ff39c5bccb6d31c57be873e8e4d8414"
+    },
+    {
+      "path": "history/snapshots/malevich_xl_legacy_review_v1/README_RU.md",
+      "bytes": 3901,
+      "git_blob_sha": "1d5a0f1c068b0d9c88ab4299ec6d5160c9cb112b"
+    },
+    {
+      "path": "history/snapshots/malevich_xl_legacy_review_v1/review.py",
+      "bytes": 9303,
+      "git_blob_sha": "bc9f96783454560edb254bbe0b59eeaaf5cee4fe"
+    },
+    {
+      "path": "history/snapshots/malevich_xl_legacy_review_v1/tests/test_review.py",
+      "bytes": 4016,
+      "git_blob_sha": "bfb12debcf75b6a6544bf9544b39884ff4f8feb4"
+    },
+    {
+      "path": "history/snapshots/malevich_xl_legacy_modules/malevich_xl_z_probe.py",
+      "bytes": 28053,
+      "git_blob_sha": "608b11fee5839694db1a627bae106a354dbca932"
+    },
+    {
+      "path": "history/snapshots/malevich_xl_legacy_modules/malevich_xl_force_cal.py",
+      "bytes": 12814,
+      "git_blob_sha": "72220d05ddd5f3eb3d79f6266f1ae84a2d9f08d1"
+    },
+    {
+      "path": "history/snapshots/malevich_xl_legacy_modules/malevich_xl_inputs.py",
+      "bytes": 6697,
+      "git_blob_sha": "1dd9b10ce913577bfe3d4601cc8411bc73a7ae0e"
+    },
+    {
+      "path": "history/snapshots/malevich_xl_legacy_modules/malevich_xl_diag_guard.py",
+      "bytes": 8200,
+      "git_blob_sha": "d6962eaa110bd61ea79719039b5557799fd017c8"
+    },
+    {
+      "path": "history/patches/malevich_xl_session_tare_fix.py",
+      "bytes": 7168,
+      "git_blob_sha": "1ec2e736fd26442c2c5b787ea841c0b15e9c99dc"
+    },
+    {
+      "path": "history/patches/malevich_xl_session_tare_v2.py",
+      "bytes": 10217,
+      "git_blob_sha": "29f1578cb5f7ff160fc8eabc5ecc66e77a61078b"
+    },
+    {
+      "path": "history/patches/malevich_xl_two_stage_z.py",
+      "bytes": 14592,
+      "git_blob_sha": "11c3a7ad78db6fa6b3b719c570036157182df6e4"
+    },
+    {
+      "path": "history/patches/malevich_xl_dual_probe_patch.py",
+      "bytes": 11202,
+      "git_blob_sha": "6f8377bdc85715167c209074b6c41adcf0c2e96a"
+    },
+    {
+      "path": "history/patches/malevich_xl_motion_correction_v3.py",
+      "bytes": 15056,
+      "git_blob_sha": "d6d117d4702734453ed75fa7a6d11f999b80e988"
+    },
+    {
+      "path": "history/patches/malevich_xl_g28_mesh_fix.py",
+      "bytes": 3129,
+      "git_blob_sha": "f4726eb4ad0ad1688c178da982be63528957dfdd"
+    },
+    {
+      "path": "history/patches/malevich_xl_fix_duplicate_g28.py",
+      "bytes": 5342,
+      "git_blob_sha": "3a86d4d5c182e4c67065fd5797ae16bd3df97d49"
+    },
+    {
+      "path": "history/original_uploads/malevich_xl_z_probe.py",
+      "bytes": 12698,
+      "git_blob_sha": "943741016b14aab5d8e1d5963f08f2386f8fb7fc"
+    },
+    {
+      "path": "history/original_uploads/malevich_xl_z_probe_1.py",
+      "bytes": 14246,
+      "git_blob_sha": "fb6fad65e86534385ad0351e5dbf5f3288d60950"
+    },
+    {
+      "path": "history/original_uploads/malevich_xl_z_probe_2.py",
+      "bytes": 15973,
+      "git_blob_sha": "d31b8556a1c2e5553cbc4fe9a06b5ab5616d331b"
+    },
+    {
+      "path": "history/original_uploads/malevich_xl_z_probe_3.py",
+      "bytes": 16489,
+      "git_blob_sha": "be87119fcb6fc645eaf871eba1a9ef7df2319ee6"
+    },
+    {
+      "path": "history/original_uploads/xl_z_probe.cfg",
+      "bytes": 819,
+      "git_blob_sha": "e7870885f1be4b58598d115528662374e8f8d20d"
+    },
+    {
+      "path": "history/original_uploads/xl_z_probe_1.cfg",
+      "bytes": 1162,
+      "git_blob_sha": "d79f319e60b0e8ff6db8a4b9d7b797197ba7f7e2"
+    },
+    {
+      "path": "history/original_uploads/xl_z_probe_2.cfg",
+      "bytes": 1260,
+      "git_blob_sha": "82150cae078e85595f8012412b1467337e1952c9"
+    },
+    {
+      "path": "history/original_uploads/xl_z_probe_3.cfg",
+      "bytes": 1262,
+      "git_blob_sha": "c2ca8f974ff39c5bccb6d31c57be873e8e4d8414"
+    },
+    {
+      "path": "results/xy_tension_2026-11-13/raw_readings.csv",
+      "bytes": 17674,
+      "git_blob_sha": "7c3ecfed3a43d8bc5d6a88a6202924c217298b57"
+    },
+    {
+      "path": "results/xy_tension_2026-11-13/xy_tension_map.csv",
+      "bytes": 2755,
+      "git_blob_sha": "755d468b47512ca2c76c1d5e71987ea65bc93532"
+    },
+    {
+      "path": "results/xy_tension_2026-11-13/report.txt",
+      "bytes": 507,
+      "git_blob_sha": "32625584323a7c31cb847e6f394c25e718f05ce0"
+    },
+    {
+      "path": "results/xy_tension_2026-11-13/xy_hysteresis.svg",
+      "bytes": 11169,
+      "git_blob_sha": "4c3439eee3512e90d51e03d1045f0219ef7b8688"
+    },
+    {
+      "path": "results/xy_tension_2026-11-13/xy_tension_map.svg",
+      "bytes": 11153,
+      "git_blob_sha": "65d31be3bb578010113d1fffd24169b573b625fc"
+    }
+  ]
+}
