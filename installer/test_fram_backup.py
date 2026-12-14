@@ -14,7 +14,7 @@ class FramTests(unittest.TestCase):
         r = inspect_dump(b)
         self.assertEqual(r["model"], "UNKNOWN")
         self.assertTrue(r["serial_copies_agree"])
-        self.assertEqual(r["candidate_0x003c"], 8)
+        self.assertEqual(r["material_count_0x003c"], 8)
         self.assertEqual(r["materials"][0]["name"], "ABS")
 
     def test_two_copies_and_manifest(self):
