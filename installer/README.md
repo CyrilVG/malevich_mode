@@ -1,5 +1,8 @@
 # Установка Malevich одной командой
 
+> **Ветка native-bootloader (RC1):** новый запуск с выбором Native/SWD, обязательный проверенный бэкап FRAM и отдельный host-откат описаны в [инструкции Native](../docs/flashing/native.md). Команда с main ниже относится к стабильному SWD-установщику.
+
+
 Установщик рассчитан на Raspberry Pi с Klipper и Moonraker и плату STM32F407VE.
 Запуск:
 
