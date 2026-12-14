@@ -1,8 +1,8 @@
-name: Native offset research build
+name: Native RC1 build and package
 on:
   push:
     branches: [native-bootloader]
-    paths: ['.github/workflows/native-build.yml', 'patches/**', 'panel/**']
+    paths: ['.github/workflows/native-build.yml', 'native/**', 'installer/**', 'patches/**', 'panel/**', 'docs/flashing/native.md']
   workflow_dispatch:
 permissions:
   contents: read
@@ -54,7 +54,7 @@ jobs:
           p = pathlib.Path('native-dist')
           b = (p/'malevich-offset64k.raw.bin').read_bytes()
           sp, reset = struct.unpack_from('<II', b)
-          assert 8 <= len(b) <= 0xF0000
+          assert 8 <= len(b) <= 0x70000
           assert 0x20000000 < sp <= 0x20020000 and sp % 4 == 0
           assert reset & 1 and 0x08010000 <= (reset & ~1) < 0x08010000 + len(b)
           lines = (p/'sections.txt').read_text().splitlines()
@@ -65,7 +65,7 @@ jobs:
                   continue
               size, vma, lma = [int(x,16) for x in m.groups()]
               if size:
-                  assert 0x08010000 <= lma and lma + size <= 0x08100000, line
+                  assert 0x08010000 <= lma and lma + size <= 0x08080000, line
                   found = True
           assert found
           print(f'Raw application: {len(b)} bytes, SP={sp:#x}, reset={reset:#x}')
@@ -77,4 +77,44 @@ jobs:
         with:
           name: native-offset64k-RAW-NOT-FOR-USB
           path: native-dist/
+          if-no-files-found: error
+
+  package:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: native-offset64k-RAW-NOT-FOR-USB
+          path: native-dist
+      - name: Install packaging dependencies
+        run: python3 -m pip install cryptography==44.0.3 gdown==5.2.0
+      - name: Test container format
+        run: python3 native/test_pack.py
+      - name: Obtain official reference images and verify hashes
+        run: |
+          set -euo pipefail
+          mkdir -p references
+          gdown 1r1WzmFnTWadm6XRV-BWygaC2Bn5B68FW -O references/5.409.bin
+          gdown 1MJ6HIOqrDGgGnM2usvW_roVhnaG1zfW3 -O references/5.517.bin
+          printf '%s\n' \
+            '05e49b2720ed0788acef0bd40f6d16c826559df31d4a061af7c331d914dbbf92  references/5.409.bin' \
+            'c5cba4c46e6bada2b6ec1561f87479b45ebbce413c06b9706a84ec9deaaffb1f  references/5.517.bin' | sha256sum -c -
+      - name: Produce Native USB bundle
+        run: |
+          set -euo pipefail
+          python3 native/pack.py \
+            --reference-5409 references/5.409.bin \
+            --reference-5517 references/5.517.bin \
+            --raw native-dist/malevich-offset64k.raw.bin \
+            --output native-usb
+          mkdir native-usb/host
+          cp native-dist/klipper.dict native-dist/build.config native-usb/host/
+          cp docs/flashing/native.md native-usb/README.md
+          (cd native-usb && sha256sum image.bin flash.me verification.json README.md host/* > SHA256SUMS.txt)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Malevich-Native-0.2.0-RC1
+          path: native-usb/
           if-no-files-found: error
