@@ -26,6 +26,20 @@
 
 ## Русский
 
+### Native RC1 — установка через штатный загрузчик PICASO
+
+На стенде подтверждены установка Klipper через Service Mode 2.2, связь по UART и возврат на официальную 5.517 без SWD и снятия RDP. **Печать и работа периферии ещё не испытаны.**
+
+[Инструкция Native и отката](docs/flashing/native.md) · [Сборки GitHub Actions](https://github.com/CyrilVG/malevich_mode/actions/workflows/native-build.yml?query=branch%3Anative-bootloader) · [Исследование FRAM](native/FRAM_RESEARCH.md).
+
+Экспериментальный установщик после записи Native с USB:
+
+```bash
+bash <(wget -qO- https://raw.githubusercontent.com/CyrilVG/malevich_mode/native-bootloader/install.sh)
+```
+
+Выберите Native (без SWD) или прежний SWD. До активации рабочих конфигов обязательны два совпадающих дампа FRAM. Для SWD из стабильной ветки действуют прежние инструкции ниже.
+
 ### Установка одной командой на Raspberry Pi
 
 Установщик для Klipper на Raspberry Pi 3/4/5 сначала запускает AutoDetect v0.6.0, затем предлагает выбрать Designer X или XL с подсказкой найденной модели. Профили X и XL разделены; XL переключает банки драйверов через штатный `select_pins` Klipper. При совместимой конфигурации TMC2209 X/Y/E и sensorless pin-map установщик добавляет host-side DIAG Guard. При установке профиля XL вместе устанавливаются PB1 Z-probe, `G28` и конфигурация bed mesh. Для Z нужен установленный host-файл `trigger_analog.py`; установщик проверяет его до прошивки. Пины перечислены в `board_pins.cfg`, `printer.cfg` и `xl_z_probe.cfg`, Python-модуль их не назначает. Все дополнения используют MCU BIN Malevich v0.2.0 без изменений. Для двух сопел скрипт сохраняет текущую конфигурацию, пока отдельный профиль не готов.
