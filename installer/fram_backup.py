@@ -23,7 +23,8 @@ def inspect_dump(data):
         return None
     a, b = serial(4), serial(0x189)
     materials = []
-    for offset in range(0x400, 0x800, 128):
+    material_count = data[0x3c]
+    for offset in range(0x400, 0x400 + 128 * min(material_count, 40), 128):
         name = data[offset:offset+32].split(b"\0", 1)[0]
         if name and all(32 <= x < 127 for x in name):
             materials.append({"offset": hex(offset), "name": name.decode("ascii")})
@@ -34,7 +35,7 @@ def inspect_dump(data):
         "serial_copies_agree": bool(a and a == b),
         "serial_prefix": a[:2] if a else None,
         "candidate_0x0003": data[3],
-        "candidate_0x003c": data[0x3c],
+        "material_count_0x003c": material_count,
         "candidate_0x0074": data[0x74],
         "materials": materials,
         "model": "UNKNOWN",
@@ -98,7 +99,7 @@ def backup_live(klipper, serial, directory, native, python, module_path,
     directory = Path(directory).resolve()
     directory.mkdir(mode=0o700, parents=True, exist_ok=False)
     klipper = Path(klipper).resolve()
-    python = Path(python).expanduser().resolve()
+    python = Path(python).expanduser().absolute()  # preserve virtualenv symlink
     if not python.is_file():
         raise ValueError("Klipper virtualenv Python not found: " + str(python))
     target = klipper / "klippy/extras/malevich_fram_backup.py"
