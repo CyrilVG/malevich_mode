@@ -20,8 +20,9 @@ import time
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from autodetect import DetectionError, parse_model, scan_printer
 from diag_guard.patch_homing import patch_homing
+from ftdi_latency import check_ftdi, configure_ftdi
 
-INSTALLER_VERSION = '0.3.6'
+INSTALLER_VERSION = '0.3.7'
 FIRMWARE_SHA_BY_MODEL = {
     'X': '4704cc2d51ad55adbc388a45e8795644ef4992acdf39cbecdcf11c52bdf8fbb5',
     # Klipper's bank selection is a host config feature, so these model-specific
@@ -539,6 +540,7 @@ def main():
     p.add_argument('--confirm-fram-wiring', action='store_true',
                    help='Подтвердить FM24W256 на PB6/PB7, адрес и отключённые нагрузки/RFID для SWD')
     p.add_argument('--serial', help='Точный путь /dev/serial/by-id/...')
+    p.add_argument('--skip-ftdi-latency', action='store_true', help='Не менять USB-UART latency_timer и udev')
     p.add_argument('--host-board', choices=['pi3','pi4','pi5','opi3lts','opi5','opi5plus'], help='Модель одноплатника')
     p.add_argument('--printer-model', choices=['X','XL'], help='Ручной выбор/подтверждение модели')
     p.add_argument('--skip-autodetect', action='store_true', help='Не прошивать AutoDetect (только для ручной установки)')
@@ -683,6 +685,7 @@ def main():
     static_plan = driver_plan(a.klipper, payload)
     static_plan.update(panel_bundle_plan(payload))
     if a.check:
+        check_ftdi(serial)
         model = a.printer_model
         nozzle_count = a.nozzle_count or 'single'
         install_selected_profile = not a.keep_config and nozzle_count == 'single'
@@ -793,6 +796,8 @@ def main():
     firmware_stage = 'none'
     try:
         run(['sudo', 'systemctl', 'stop', a.service])
+        if not a.skip_ftdi_latency:
+            configure_ftdi(serial)
         with (backup / 'openocd.log').open('w') as log:
             probe = ('init; halt; '
                      'set id [mrw 0xe0042000]; '

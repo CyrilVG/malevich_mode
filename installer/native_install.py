@@ -76,6 +76,7 @@ def run_native(a, h):
           "| DIAG Guard", guard_on, reason, "| XL Z-probe", z_on)
     print("Файлов в плане:", len(planned))
     if a.check:
+        h.check_ftdi(serial)
         print("Проверка host-плана завершена; MCU и файлы не изменены.")
         return
     if not interactive:
@@ -118,7 +119,7 @@ def run_native(a, h):
             if (status.get("print_stats", {}).get("state") in ("printing", "paused")
                     or status.get("idle_timeout", {}).get("state") == "Printing"):
                 raise ValueError("Завершите печать перед установкой")
-    # No OpenOCD and no SWD probing; sudo only controls host service.
+    # No OpenOCD or SWD probing; sudo controls the host service and FTDI tuning.
     lock = (Path.home() / ".malevich-install.lock").open("a")
     try:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -132,6 +133,8 @@ def run_native(a, h):
         backup.mkdir(parents=True, mode=0o700)
         print("Резервная копия:", backup, flush=True)
         h.run(["sudo", "systemctl", "stop", a.service])
+        if not a.skip_ftdi_latency:
+            h.configure_ftdi(serial)
         report = backup_live(a.klipper, serial, backup / "fram", True,
                              a.klippy_python,
                              payload / "installer/malevich_fram_backup.py",

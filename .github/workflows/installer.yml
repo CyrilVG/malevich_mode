@@ -10,6 +10,8 @@ jobs:
       - name: Test configuration migration and host transport
         run: |
           python3 installer/test_setup.py
+          python3 installer/test_ftdi_latency.py
+          python3 -m py_compile installer/ftdi_latency.py
           python3 installer/test_fram_backup.py
           python3 -m py_compile installer/native_install.py installer/fram_backup.py installer/malevich_fram_backup.py installer/restore_native.py
           python3 panel/tests/test_host.py
