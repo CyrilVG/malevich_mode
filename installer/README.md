@@ -133,3 +133,38 @@ invert: False
 нет USB Host/MSC и транспорта передачи файлов с MCU в каталог `gcodes` на
 Raspberry Pi. Для полноценной поддержки нужен драйвер USB Host, MSC/SCSI и FAT,
 а также интерфейс передачи/копирования файлов. Одних алиасов пинов недостаточно.
+
+
+## USB-UART FT232R: задержка 1 мс
+
+Установщик настраивает только выбранный MCU FT232R (0403:6001) по USB serial:
+`latency_timer=1` и отдельное правило udev в
+`/etc/udev/rules.d/99-malevich-ftdi-<serial>.rules`.
+Работает для X/XPRO/XL/XLPRO, независимо от профиля и способа установки.
+`--check` ничего не меняет; `--skip-ftdi-latency` отключает оптимизацию.
+Если устройство не поддерживается или настройка не удалась, выводится предупреждение.
+Никакой перепрошивки, USB reset или перезапуска Klipper для этой настройки не нужно.
+
+На уже установленном принтере скачайте `installer/ftdi_latency.py` из используемой
+ветки репозитория и запустите (подставьте **свой** путь из `[mcu] serial`):
+
+```bash
+python3 ftdi_latency.py --serial /dev/serial/by-id/usb-FTDI_FT232R_USB_UART_ВАШ-if00-port0 --check
+python3 ftdi_latency.py --serial /dev/serial/by-id/usb-FTDI_FT232R_USB_UART_ВАШ-if00-port0 --apply
+```
+
+`--apply` выполняйте только в простое. Если найден ровно один FT232R, можно
+не указывать `--serial`. После перезагрузки повторите `--check`.
+Для отката удалите только созданное для данного USB serial правило и верните
+прежний latency_timer (обычно 16) через sysfs; затем перезагрузите правила udev.
+Независимый откат прошивки/host не удаляет это правило.
+
+Статистика MCU доступна даже при прекращении записи Stats в klippy.log:
+```bash
+curl -s 'http://127.0.0.1:7125/printer/objects/query?mcu' | python3 -m json.tool
+```
+
+На собранном Designer XL с Native 0.2.0: SRTT около 33,7 → 1 мс,
+RTO до 160 → 25 мс, после длительной работы 9 повторно переданных байт,
+0 invalid, send_seq=3134276. Это наблюдение одного стенда, не гарантия
+устранения всех причин Lost communication with MCU.

@@ -18,6 +18,7 @@ mkdir -p "$work/installer/diag_guard" "$work/installer/xl_addons" "$work/firmwar
     "$work/profiles/designer_x" "$work/profiles/designer_xl"
 echo 'Загружаю проверенный комплект Malevich…'
 wget --https-only --timeout=30 --tries=3 -qO "$work/installer/setup.py" "$base/installer/setup.py"
+wget --https-only --timeout=30 --tries=3 -qO "$work/installer/ftdi_latency.py" "$base/installer/ftdi_latency.py"
 wget --https-only --timeout=30 --tries=3 -qO "$work/installer/restore.py" "$base/installer/restore.py"
 wget --https-only --timeout=30 --tries=3 -qO "$work/installer/autodetect.py" "$base/installer/autodetect.py"
 wget --https-only --timeout=30 --tries=3 -qO "$work/installer/diag_guard/__init__.py" "$base/installer/diag_guard/__init__.py"
@@ -49,7 +50,8 @@ wget --https-only --timeout=30 --tries=3 -qO "$work/profiles/designer_xl/xl_z_pr
 (
     cd "$work"
     sha256sum -c <<'CHECKSUMS'
-316d8524507a42b58061d20265085468d6b8530a6b6565e57cfaef0a58fe9afc  installer/setup.py
+bd4f08ccd6aa0b28c823fbc9c65ef9d83875f898d9248ae10edd96fd2f576588  installer/setup.py
+ea0ad9b5d1366a221fa29820f7bcb6bc602ad318606fae8ac4cf9a0b6392fba8  installer/ftdi_latency.py
 e8d09934aa45e5038d5b73821ebfcb6112376663e638cccc206acc3c92e386cc  installer/restore.py
 6326e5d45220b6177c8a6d48cdfea1a7d7b65ad995d9af2b44480fac58da1657  installer/autodetect.py
 a0d4a8e6ed22daac28582c19cbca850025ea0aa53981ab4b0ff4db91f1437299  firmware/autodetect/autodetect.bin.b64

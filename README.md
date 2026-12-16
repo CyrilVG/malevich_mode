@@ -46,6 +46,10 @@ bash <(wget -qO- https://raw.githubusercontent.com/CyrilVG/malevich_mode/main/in
 
 **malevich_mode** — адаптация [Klipper](https://github.com/Klipper3d/klipper) для платы на STM32F407 с заводским USB-UART FT232R. Репозиторий содержит установщик, прошивку и wiki с инструкциями по ручной прошивке.
 
+### Стабильность связи USB-UART
+
+Начиная с установщика 0.3.7 выбранный FT232R автоматически настраивается на `latency_timer=1` мс. Для существующих установок и диагностики см. [инструкцию FTDI](installer/README.md#usb-uart-ft232r-задержка-1-мс). Бинарник MCU не меняется.
+
 ### Проверенная конфигурация платы
 
 | Узел | Значение |
@@ -94,6 +98,10 @@ The selected profile keeps macros in a separate `macros.cfg`; the installer back
 [**Versioned Klipper host sources for Designer XL (DIAG Guard, configs, PB1 probe)**](klipper_variants/designer_xl/README.md)
 
 **malevich_mode** adapts [Klipper](https://github.com/Klipper3d/klipper) to a custom STM32F407 board with an on-board FT232R USB-to-serial adapter. This repository provides the installer, firmware, and a wiki for manual flashing.
+
+### USB-UART stability
+
+Installer 0.3.7 sets the selected FT232R latency timer to 1 ms without changing MCU firmware. See [FTDI setup and diagnostics](installer/README.md#usb-uart-ft232r-задержка-1-мс).
 
 ### Verified hardware configuration
 
