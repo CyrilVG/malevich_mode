@@ -11,9 +11,9 @@ SECTIONS {
  .text : { *(.text*) *(.rodata*) . = ALIGN(4); } > FLASH
  .ARM.extab : { *(.ARM.extab*) } > FLASH
  .ARM.exidx : { *(.ARM.exidx*) } > FLASH
- .data : { . = ALIGN(4); _sdata=.; *(.data*) . = ALIGN(4); _edata=.; } > RAM AT>FLASH
- _sidata=LOADADDR(.data);
- .bss (NOLOAD) : { . = ALIGN(4); _sbss=.; *(.bss*) *(COMMON) . = ALIGN(4); _ebss=.; } > RAM
+ .data : { . = ALIGN(4); _sdata = .; *(.data*) . = ALIGN(4); _edata = .; } > RAM AT > FLASH
+ _sidata = LOADADDR(.data);
+ .bss (NOLOAD) : { . = ALIGN(4); _sbss = .; *(.bss*) *(COMMON) . = ALIGN(4); _ebss = .; } > RAM
  .ccm (NOLOAD) : { . = ALIGN(4); *(.ccm*) . = ALIGN(4); } > CCM
  /DISCARD/ : { *(.note*) *(.comment*) }
 }
