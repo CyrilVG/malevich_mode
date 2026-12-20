@@ -1,0 +1,30 @@
+name: Experimental Doom S1
+on:
+  push:
+    branches: [doom-edition]
+    paths: ['doom/**', '.github/workflows/doom-build.yml']
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y gcc-arm-none-eabi libnewlib-arm-none-eabi --no-install-recommends
+      - run: bash doom/build.sh
+      - run: python3 -m py_compile doom/wad_server.py native/pack.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: malevich-doom-0.1-raw
+          path: |
+            doom/build/doom.raw.bin
+            doom/build/doom.elf
+            doom/build/doom.map
+            doom/build/SHA256SUMS
+            doom/*.c
+            doom/*.h
+            doom/start.S
+            doom/link.ld
+            doom/build.sh
+            doom/wad_server.py
+            doom/README.md
+            native/pack.py
